@@ -1,4 +1,4 @@
-package com.spotydrome.car;
+package com.odeon.android;
 
 import android.app.AlertDialog;
 import android.view.Gravity;

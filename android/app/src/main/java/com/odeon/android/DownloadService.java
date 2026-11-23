@@ -1,4 +1,4 @@
-package com.spotydrome.car;
+package com.odeon.android;
 
 import android.app.Notification;
 import android.app.PendingIntent;
@@ -31,9 +31,9 @@ import java.util.concurrent.Executors;
 public final class DownloadService extends Service {
 
     private static final String TAG = "DownloadService";
-    private static final String ACTION_DOWNLOAD = "com.spotydrome.car.DOWNLOAD";
-    private static final String ACTION_SYNC_ALL = "com.spotydrome.car.SYNC_ALL";
-    private static final String ACTION_CANCEL = "com.spotydrome.car.CANCEL_DOWNLOADS";
+    private static final String ACTION_DOWNLOAD = "com.odeon.android.DOWNLOAD";
+    private static final String ACTION_SYNC_ALL = "com.odeon.android.SYNC_ALL";
+    private static final String ACTION_CANCEL = "com.odeon.android.CANCEL_DOWNLOADS";
     private static final String EXTRA_COLLECTION = "collection";
     private static final int NOTIFICATION_ID = 2;
 

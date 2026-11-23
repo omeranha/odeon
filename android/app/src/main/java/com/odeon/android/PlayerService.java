@@ -1,4 +1,4 @@
-package com.spotydrome.car;
+package com.odeon.android;
 
 import android.app.Notification;
 import android.app.PendingIntent;
@@ -48,17 +48,17 @@ public final class PlayerService extends Service implements AudioManager.OnAudio
     static final int REPEAT_ALL = 1;
     static final int REPEAT_ONE = 2;
 
-    static final String ACTION_STATE = "com.spotydrome.car.STATE";
+    static final String ACTION_STATE = "com.odeon.android.STATE";
 
     private static final String TAG = "PlayerService";
-    private static final String ACTION_PLAY_QUEUE = "com.spotydrome.car.PLAY_QUEUE";
-    private static final String ACTION_TOGGLE = "com.spotydrome.car.TOGGLE";
-    private static final String ACTION_PLAY = "com.spotydrome.car.PLAY";
-    private static final String ACTION_PAUSE = "com.spotydrome.car.PAUSE";
-    private static final String ACTION_NEXT = "com.spotydrome.car.NEXT";
-    private static final String ACTION_PREVIOUS = "com.spotydrome.car.PREVIOUS";
-    private static final String ACTION_RESUME_SAVED = "com.spotydrome.car.RESUME_SAVED";
-    private static final String ACTION_POWER_LOST = "com.spotydrome.car.POWER_LOST";
+    private static final String ACTION_PLAY_QUEUE = "com.odeon.android.PLAY_QUEUE";
+    private static final String ACTION_TOGGLE = "com.odeon.android.TOGGLE";
+    private static final String ACTION_PLAY = "com.odeon.android.PLAY";
+    private static final String ACTION_PAUSE = "com.odeon.android.PAUSE";
+    private static final String ACTION_NEXT = "com.odeon.android.NEXT";
+    private static final String ACTION_PREVIOUS = "com.odeon.android.PREVIOUS";
+    private static final String ACTION_RESUME_SAVED = "com.odeon.android.RESUME_SAVED";
+    private static final String ACTION_POWER_LOST = "com.odeon.android.POWER_LOST";
     private static final int NOTIFICATION_ID = 1;
     private static final int RESTART_THRESHOLD_MS = 4000;
     private static final long SAVE_INTERVAL_MS = 10_000;

@@ -1,4 +1,4 @@
-package com.spotydrome.car;
+package com.odeon.android;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

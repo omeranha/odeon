@@ -1,4 +1,4 @@
-package com.spotydrome.car;
+package com.odeon.android;
 
 import android.content.Context;
 import android.os.Environment;
@@ -50,7 +50,7 @@ final class Library {
     File storageDir() {
         File external = new File(EXTERNAL_SD);
         File base = new Prefs(context).useExternalSd() && external.canWrite() ? external : Environment.getExternalStorageDirectory();
-        File dir = new File(base, "Spotydrome");
+        File dir = new File(base, "Odeon");
         if (!dir.isDirectory() && !dir.mkdirs()) {
             Log.w(TAG, "could not create " + dir);
         }

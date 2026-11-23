@@ -1,8 +1,8 @@
 // Shared with the service worker, which serves pinned covers before its own runtime cache.
-export const AUDIO_CACHE = 'spotydrome-audio'
+export const AUDIO_CACHE = 'odeon-audio'
 export const PLAYBACK_CACHE = 'odeon-playback'
-export const PINNED_COVER_CACHE = 'spotydrome-offline-covers'
-export const RUNTIME_COVER_CACHE = 'spotydrome-covers'
+export const PINNED_COVER_CACHE = 'odeon-offline-covers'
+export const RUNTIME_COVER_CACHE = 'odeon-covers'
 
 // A stream URL carrying these asks the service worker to save the file into PLAYBACK_CACHE while it is being played.
 export const SONG_CACHE_PARAM = 'odeonCache'

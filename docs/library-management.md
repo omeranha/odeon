@@ -52,4 +52,4 @@ Settings, Downloaded songs lists every file in Downtify's download folder with s
 
 ## Offline downloads
 
-Downloads are stored per device and shared by all profiles on it. Audio goes into the Cache API (`spotydrome-audio`), covers into `spotydrome-offline-covers`, and album and playlist metadata into IndexedDB (`spotydrome-offline`). They use the profile's download quality setting. Downloaded playlists and Liked Songs stay in sync when opened online. Downloads only progress while the app is open, because iOS has no background fetch for web apps.
+Downloads are stored per device and shared by all profiles on it. Audio goes into the Cache API (`odeon-audio`), covers into `odeon-offline-covers`, and album and playlist metadata into IndexedDB (`odeon-offline`). They use the profile's download quality setting. Downloaded playlists and Liked Songs stay in sync when opened online. Downloads only progress while the app is open, because iOS has no background fetch for web apps.

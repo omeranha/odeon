@@ -62,7 +62,7 @@ function sliderToGain(position: number): number {
 }
 
 // Kept apart from the persisted queue, which would otherwise be rewritten several times a second.
-const POSITION_KEY = 'spotydrome-position'
+const POSITION_KEY = 'odeon-position'
 const POSITION_SAVE_MS = 5000
 let positionSavedAt = 0
 

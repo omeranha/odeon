@@ -1,6 +1,6 @@
-const HISTORY_KEY = 'spotydrome-recent-plays'
+const HISTORY_KEY = 'odeon-recent-plays'
 const HISTORY_LIMIT = 300
-const PLAYLISTS_KEY = 'spotydrome-recent-playlists'
+const PLAYLISTS_KEY = 'odeon-recent-playlists'
 const PLAYLISTS_LIMIT = 50
 
 function load(key: string, limit: number): string[] {

@@ -284,7 +284,7 @@ export const usePlayerStore = create<PlayerState>()(
         set((state) => ({ queue: [], originalQueue: null, currentIndex: 0, queuedCount: 0, history: [], source: null, isPlaying: false, playbackId: state.playbackId + 1, queueOpen: false, lyricsOpen: false, fullScreenOpen: false })),
     }),
     {
-      name: 'spotydrome-player',
+      name: 'odeon-player',
       version: 1,
       partialize: (state) => ({
         queue: state.queue,

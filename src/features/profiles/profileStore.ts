@@ -51,7 +51,7 @@ export const useProfileStore = create<ProfileState>()(
           profiles: state.profiles.map((profile) => (profile.id === id ? { ...profile, settings: { ...profile.settings, ...settings } } : profile)),
         })),
     }),
-    { name: 'spotydrome-profiles', version: 1 },
+    { name: 'odeon-profiles', version: 1 },
   ),
 )
 

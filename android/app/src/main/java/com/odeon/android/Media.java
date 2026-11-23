@@ -1,4 +1,4 @@
-package com.spotydrome.car;
+package com.odeon.android;
 
 import org.json.JSONArray;
 import org.json.JSONException;

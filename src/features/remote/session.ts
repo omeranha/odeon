@@ -18,7 +18,7 @@ const POSITION_JUMP_SECONDS = 3
 
 // Per tab, so two tabs of one browser are two devices instead of fighting over one id.
 function tabDeviceId(): string {
-  const key = 'spotydrome-device-id'
+  const key = 'odeon-device-id'
   let id = sessionStorage.getItem(key)
   if (!id) {
     const bytes = crypto.getRandomValues(new Uint8Array(16))

@@ -30,7 +30,7 @@ interface OfflineSchema extends DBSchema {
 let database: Promise<IDBPDatabase<OfflineSchema>> | null = null
 
 function db(): Promise<IDBPDatabase<OfflineSchema>> {
-  database ??= openDB<OfflineSchema>('spotydrome-offline', 1, {
+  database ??= openDB<OfflineSchema>('odeon-offline', 1, {
     upgrade(upgradeDb) {
       upgradeDb.createObjectStore('songs', { keyPath: 'id' })
       upgradeDb.createObjectStore('collections', { keyPath: 'key' })

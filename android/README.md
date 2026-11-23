@@ -28,8 +28,8 @@ enter it. The device then holds that user's Subsonic token, like any other signe
   stream with `timeOffset`, except for MP3 files Navidrome sends as-is, which seek with range requests.
 - Songs not in the library stream from YouTube Music through Downtify; the next one is fetched into Downtify's cache
   while the current one plays.
-- Downloads go to `/mnt/external_sd/Spotydrome` (or internal storage) as MP3, with an index in the app's private
+- Downloads go to `/mnt/external_sd/Odeon` (or internal storage) as MP3, with an index in the app's private
   storage. Without a connection, or with "Offline only" on, the app plays and browses downloads only.
 - `PlayerService` registers for media buttons, so DLdash's home controls and Bluetooth buttons work. It
   ducks for navigation prompts, pauses when power is cut and resumes when it returns.
-- A sticky `com.spotydrome.car.STATE` broadcast carries the current song for DLdash's home screen.
+- A sticky `com.odeon.android.STATE` broadcast carries the current song for DLdash's home screen.

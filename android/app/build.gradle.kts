@@ -9,11 +9,11 @@ val localProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.spotydrome.car"
+    namespace = "com.odeon.android"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.spotydrome.car"
+        applicationId = "com.odeon.android"
         minSdk = 17
         targetSdk = 17
         versionCode = 1

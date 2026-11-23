@@ -33,7 +33,7 @@ export const useEqualizerStore = create<EqualizerState>()(
       setGain: (band, gain) => set((state) => ({ gains: state.gains.map((value, index) => (index === band ? Math.max(-EQ_RANGE_DB, Math.min(EQ_RANGE_DB, gain)) : value)) })),
       applyPreset: (name) => set({ gains: EQ_PRESETS[name] ?? EQ_PRESETS.Flat }),
     }),
-    { name: 'spotydrome-equalizer', version: 1 },
+    { name: 'odeon-equalizer', version: 1 },
   ),
 )
 

@@ -1,4 +1,4 @@
-package com.spotydrome.car;
+package com.odeon.android;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -16,7 +16,7 @@ final class Prefs {
 
     Prefs(Context context) {
         this.context = context.getApplicationContext();
-        prefs = this.context.getSharedPreferences("spotydrome", Context.MODE_PRIVATE);
+        prefs = this.context.getSharedPreferences("odeon", Context.MODE_PRIVATE);
     }
 
     boolean signedIn() {
