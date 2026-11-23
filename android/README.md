@@ -1,7 +1,7 @@
-# Odeon Car
+# Odeon for Android
 
-A small native Odeon player for the Tablet DL 2403 (Android 4.2.2, 800x480, 512 MB RAM) used as a car dashboard
-with the DLdash launcher. Java, no third-party libraries.
+A small native Odeon player for Android 4.2.2 (API 17) devices.
+Java, no third-party libraries.
 
 ## Build and install
 
@@ -16,8 +16,8 @@ Requires JDK 17+ and the Android SDK path in `local.properties`.
 
 ## Sign-in
 
-The tablet shows a code. On a phone signed in to Odeon, open Settings → Sign-in and security → Link a device and
-enter it. The tablet then holds that user's Subsonic token, like any other signed-in device.
+The device shows a code. On a phone signed in to Odeon, open Settings → Sign-in and security → Link a device and
+enter it. The device then holds that user's Subsonic token, like any other signed-in device.
 
 ## How it works
 
@@ -30,6 +30,6 @@ enter it. The tablet then holds that user's Subsonic token, like any other signe
   while the current one plays.
 - Downloads go to `/mnt/external_sd/Spotydrome` (or internal storage) as MP3, with an index in the app's private
   storage. Without a connection, or with "Offline only" on, the app plays and browses downloads only.
-- `PlayerService` registers for media buttons, so DLdash's home controls, Bluetooth and steering-wheel buttons work. It
+- `PlayerService` registers for media buttons, so DLdash's home controls and Bluetooth buttons work. It
   ducks for navigation prompts, pauses when power is cut and resumes when it returns.
 - A sticky `com.spotydrome.car.STATE` broadcast carries the current song for DLdash's home screen.

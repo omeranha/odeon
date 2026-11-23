@@ -9,7 +9,8 @@ Odeon can also add music to your library through [Downtify](https://github.com/h
 ## Features
 
 - Browse, search, Liked Songs, editable playlists, queue with shuffle and repeat, lock-screen controls.
-- Synced lyrics, a 10-band equalizer and offline downloads. Songs you listen to are also kept on the device automatically (1 GB by default, adjustable in Settings) so replaying them starts at once.
+- Synced lyrics, a 10-band equalizer and offline downloads. Songs are kept on the device automatically from the moment they start playing, and the next song in the queue is saved ahead (1 GB by default, adjustable in Settings), so replaying them starts at once and a dropped connection doesn't cut them off. Offline, playlists and songs stay listed, and the ones that aren't saved on the device are shown as unavailable.
+- English and Brazilian Portuguese, chosen per user in Settings.
 - Per-user history: songs played, recent searches and listening time per month. Songs from YouTube Music can be liked without adding them to the library.
 - Search that shows your library and YouTube Music in one list, with remixes, covers and karaoke set aside behind one button. Paste a Spotify, YouTube Music, Deezer or SoundCloud link to open it.
 - Always the original audio, with the codec and bitrate shown next to each artist name.
@@ -18,13 +19,13 @@ Odeon can also add music to your library through [Downtify](https://github.com/h
 - Admin tools: storage statistics, duplicate finder, downloaded-song cleanup, user invites, and a quality upgrade that swaps YouTube audio for a verified lossless copy from Soulseek.
 - Passkey sign-in with invite links, several profiles per device, and remote control between devices.
 - A custom Alexa skill in Portuguese (Brazil).
-- A native Android 4.2 player for old car tablets (`android/`).
+- A native Android 4.2 player (`android/`).
 
 ## Architecture
 
 - `src/`: the PWA. It only talks to its own origin: `/rest` (Navidrome) and `/api` (backend).
 - `server/`: a small Node server (Hono). In production it serves the built PWA, proxies `/rest` to Navidrome, handles sign-in (invites, passkeys, device codes), forwards "Get music" requests to Downtify and runs the Alexa skill. The Downtify token never leaves this server. Every request must carry a Subsonic token that Navidrome accepts, and downloads are requested by song id so clients cannot make Downtify fetch arbitrary data.
-- `android/`: Odeon Car. See [android/README.md](android/README.md).
+- `android/`: Odeon for Android. See [android/README.md](android/README.md).
 - `deploy/soulseek/`: an example slskd setup for Soulseek downloads.
 - `deploy/downtify-fast/`: an optional patch that makes Downtify fetch YouTube Music audio about ten times faster. See [docs/library-management.md](docs/library-management.md).
 
@@ -95,7 +96,7 @@ Mount Downtify's `/downloads` on a folder inside the library Navidrome scans.
 - [Soulseek (slskd)](docs/soulseek.md): fallback source, quality upgrades, reliability, CGNAT.
 - [Search and recommendations](docs/recommendations.md): similar songs, autoplay, smart shuffle, lyrics, equalizer.
 - [Alexa skill](docs/alexa.md)
-- [Android car app](android/README.md)
+- [Android app](android/README.md)
 
 ## Notes
 
