@@ -1,9 +1,11 @@
 import { MonitorSmartphone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useT } from '../../i18n'
 import { AccountError, deviceLinkApi, deviceName, messageFor, type DeviceCodeStart, type SignInResult } from '../../lib/account'
 
 // Shows a code that someone already signed in approves under Settings, Link a device, so a new device needs no invite link.
 export function DeviceCodeSignIn({ onSignedIn }: { onSignedIn: (result: SignInResult) => void }) {
+  const t = useT()
   const [code, setCode] = useState<DeviceCodeStart | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +33,7 @@ export function DeviceCodeSignIn({ onSignedIn }: { onSignedIn: (result: SignInRe
           return
         }
         setCode(null)
-        setError(messageFor(err, 'The code stopped working. Get a new one.'))
+        setError(messageFor(err, t('profiles.codeStoppedWorking')))
       }
     }
 
@@ -40,7 +42,7 @@ export function DeviceCodeSignIn({ onSignedIn }: { onSignedIn: (result: SignInRe
       cancelled = true
       clearTimeout(timer)
     }
-  }, [code])
+  }, [code, t])
 
   async function start() {
     setBusy(true)
@@ -48,7 +50,7 @@ export function DeviceCodeSignIn({ onSignedIn }: { onSignedIn: (result: SignInRe
     try {
       setCode(await deviceLinkApi.start(deviceName()))
     } catch (err) {
-      setError(messageFor(err, "Couldn't get a code. Try again."))
+      setError(messageFor(err, t('profiles.codeFailed')))
     } finally {
       setBusy(false)
     }
@@ -58,9 +60,9 @@ export function DeviceCodeSignIn({ onSignedIn }: { onSignedIn: (result: SignInRe
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg bg-white/5 p-5 text-center">
         <p className="font-mono text-4xl font-bold tracking-widest">{code.userCode}</p>
-        <p className="text-sm text-subdued">On a device where you're already signed in, open Settings, Sign-in and security, Link a device, and enter this code within 3 minutes. This screen continues by itself.</p>
+        <p className="text-sm text-subdued">{t('profiles.codeInstructions')}</p>
         <button type="button" onClick={() => setCode(null)} className="text-sm font-bold text-subdued hover:text-white hover:underline">
-          Cancel
+          {t('profiles.cancel')}
         </button>
       </div>
     )
@@ -74,7 +76,7 @@ export function DeviceCodeSignIn({ onSignedIn }: { onSignedIn: (result: SignInRe
         </p>
       )}
       <button type="button" disabled={busy} onClick={() => void start()} className="flex items-center justify-center gap-2 rounded-full border border-white/50 py-3 font-bold transition hover:scale-[1.02] hover:border-white disabled:pointer-events-none disabled:opacity-60">
-        <MonitorSmartphone className="size-5" /> Sign in with a code
+        <MonitorSmartphone className="size-5" /> {t('profiles.signInWithCode')}
       </button>
     </>
   )

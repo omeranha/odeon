@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { showToast } from '../../components/toastStore'
+import { t } from '../../i18n'
 import { createPlaylist, deletePlaylist, replacePlaylistSongs, updatePlaylist, type PlaylistChanges } from '../../lib/subsonic/api'
 import type { PlaylistWithSongs, SubsonicPlaylist } from '../../lib/subsonic/types'
 import { queryKeys } from '../library/queries'
@@ -11,7 +12,7 @@ export function canEditPlaylist(playlist: SubsonicPlaylist, profile: Profile): b
 
 export function nextPlaylistName(playlists: SubsonicPlaylist[], profile: Profile): string {
   const owned = playlists.filter((playlist) => playlist.owner === profile.username).length
-  return `My Playlist #${owned + 1}`
+  return t('playlists.defaultName', { number: owned + 1 })
 }
 
 export function usePlaylistMutations() {
@@ -30,7 +31,7 @@ export function usePlaylistMutations() {
       if (successMessage) showToast(successMessage)
       return true
     } catch {
-      showToast("Couldn't update the playlist. Try again.")
+      showToast(t('playlists.updateFailed'))
       return false
     }
   }
@@ -42,12 +43,12 @@ export function usePlaylistMutations() {
         refresh()
         return playlist
       } catch {
-        showToast("Couldn't create the playlist. Try again.")
+        showToast(t('playlists.createFailed'))
         return undefined
       }
     },
-    addSongs: (playlist: SubsonicPlaylist, songIds: string[]) => run(() => updatePlaylist(credentials, playlist.id, { songIdsToAdd: songIds }).then(() => refresh(playlist.id)), `Added to ${playlist.name}`),
-    removeSong: (playlist: SubsonicPlaylist, index: number) => run(() => updatePlaylist(credentials, playlist.id, { songIndexesToRemove: [index] }).then(() => refresh(playlist.id)), `Removed from ${playlist.name}`),
+    addSongs: (playlist: SubsonicPlaylist, songIds: string[]) => run(() => updatePlaylist(credentials, playlist.id, { songIdsToAdd: songIds }).then(() => refresh(playlist.id)), t('playlists.addedTo', { name: playlist.name })),
+    removeSong: (playlist: SubsonicPlaylist, index: number) => run(() => updatePlaylist(credentials, playlist.id, { songIndexesToRemove: [index] }).then(() => refresh(playlist.id)), t('playlists.removedFrom', { name: playlist.name })),
     reorder: (playlistId: string, songIds: string[]) => run(() => replacePlaylistSongs(credentials, playlistId, songIds).then(() => refresh(playlistId))),
     updateDetails: (playlistId: string, changes: Pick<PlaylistChanges, 'name' | 'comment' | 'public'>) => run(() => updatePlaylist(credentials, playlistId, changes).then(() => refresh(playlistId))),
     remove: (playlist: SubsonicPlaylist) =>
@@ -55,6 +56,6 @@ export function usePlaylistMutations() {
         await deletePlaylist(credentials, playlist.id)
         queryClient.removeQueries({ queryKey: queryKeys.playlist(playlist.id) })
         refresh()
-      }, 'Removed from Your Library'),
+      }, t('library.removedFromLibrary')),
   }
 }

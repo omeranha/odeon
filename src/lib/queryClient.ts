@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
+import { isOnline } from './connection'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -7,7 +8,7 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       // Queries must still run offline so they can fall back to downloaded data instead of staying paused.
       networkMode: 'always',
-      retry: (failureCount) => navigator.onLine && failureCount < 2,
+      retry: (failureCount) => isOnline() && failureCount < 2,
     },
     mutations: { networkMode: 'always' },
   },

@@ -6,7 +6,8 @@ import { DropdownMenu } from '../components/DropdownMenu'
 import { LoadingState, MessageState } from '../components/PageState'
 import { PlayButton } from '../components/PlayButton'
 import { showToast } from '../components/toastStore'
-import { formatTotalDuration, pluralize } from '../lib/format'
+import { useT } from '../i18n'
+import { formatTotalDuration } from '../lib/format'
 import { useDominantColor } from '../lib/hooks'
 import type { PlaylistWithSongs } from '../lib/subsonic/types'
 import { CoverArt } from '../features/library/cards'
@@ -27,14 +28,16 @@ import { ImportStatus } from '../features/getMusic/ImportStatus'
 const COVER_SIZE = 600
 
 export function PlaylistPage() {
+  const t = useT()
   const { id = '' } = useParams()
   const { data: playlist, isPending, isError } = usePlaylist(id)
   if (isPending) return <LoadingState />
-  if (isError) return <MessageState icon={<ListMusic className="size-12 text-subdued" />} title="Couldn't load this playlist" message="It may have been deleted, or the server is unreachable." />
+  if (isError) return <MessageState icon={<ListMusic className="size-12 text-subdued" />} title={t('playlist.loadFailedTitle')} message={t('playlist.loadFailedMessage')} />
   return <PlaylistView key={playlist.id} playlist={playlist} />
 }
 
 function PlaylistView({ playlist }: { playlist: PlaylistWithSongs }) {
+  const t = useT()
   const profile = useCurrentProfile()
   const navigate = useNavigate()
   const editable = canEditPlaylist(playlist, profile)
@@ -61,7 +64,7 @@ function PlaylistView({ playlist }: { playlist: PlaylistWithSongs }) {
       <CollectionPage
         color={color}
         artwork={songs.length > 0 ? <CoverArt coverArtId={playlist.coverArt} size={COVER_SIZE} kind="playlist" className="size-full" /> : <CoverArt size={COVER_SIZE} kind="playlist" className="size-full" />}
-        label={playlist.public ? 'Public Playlist' : 'Playlist'}
+        label={playlist.public ? t('playlist.labelPublic') : t('playlist.label')}
         title={playlist.name}
         onTitleClick={editable ? () => setEditing(true) : undefined}
         description={playlist.comment}
@@ -70,31 +73,31 @@ function PlaylistView({ playlist }: { playlist: PlaylistWithSongs }) {
             <span className="font-bold text-white">{playlist.owner}</span>
             <MetaSeparator />
             <span>
-              {pluralize(songs.length, 'song')}
+              {t('common.songs', { count: songs.length })}
               {songs.length > 0 && `, ${formatTotalDuration(playlist.duration)}`}
             </span>
           </>
         }
         actions={
           <>
-            {songs.length > 0 && <PlayButton playing={playback.playing} label={playlist.name} size="lg" onClick={playback.toggle} />}
+            {songs.length > 0 && <PlayButton playing={playback.playing} label={playlist.name} size="lg" onClick={playback.toggle} disabled={!playback.playable} />}
             {songs.length > 0 && <ShuffleToggle />}
             {songs.length > 0 && <DownloadButton {...downloadInput} />}
             <DropdownMenu
-              label={`More options for ${playlist.name}`}
+              label={t('playlist.moreOptions', { name: playlist.name })}
               className="[&_svg]:size-7"
               items={[
-                editable && { label: 'Edit details', icon: Pencil, onSelect: () => setEditing(true) },
-                editable && songs.length > 0 && { label: 'Find songs to add', icon: Search, onSelect: () => setFinderOpen(true) },
+                editable && { label: t('playlist.editDetails'), icon: Pencil, onSelect: () => setEditing(true) },
+                editable && songs.length > 0 && { label: t('playlist.findSongs'), icon: Search, onSelect: () => setFinderOpen(true) },
                 songs.length > 0 && {
-                  label: 'Add to queue',
+                  label: t('playlist.addToQueue'),
                   icon: ListEnd,
                   onSelect: () => {
                     usePlayerStore.getState().addToQueue(songs)
-                    showToast('Added to queue')
+                    showToast(t('playlist.addedToQueue'))
                   },
                 },
-                editable && { label: 'Delete', icon: Trash2, onSelect: () => setConfirmingDelete(true) },
+                editable && { label: t('playlist.delete'), icon: Trash2, onSelect: () => setConfirmingDelete(true) },
               ]}
             />
           </>
@@ -103,11 +106,11 @@ function PlaylistView({ playlist }: { playlist: PlaylistWithSongs }) {
         {playlistImport && <ImportStatus entry={playlistImport} />}
         {songs.length > 0 && <PlaylistTrackList playlist={playlist} editable={editable} />}
         {editable && !runningImport && (songs.length === 0 || finderOpen) && <PlaylistSongFinder playlist={playlist} onClose={songs.length > 0 ? () => setFinderOpen(false) : undefined} />}
-        {!editable && songs.length === 0 && <MessageState title="This playlist is empty" />}
+        {!editable && songs.length === 0 && <MessageState title={t('playlist.empty')} />}
       </CollectionPage>
 
       {editing && <EditPlaylistDialog playlist={playlist} onClose={() => setEditing(false)} />}
-      {confirmingDelete && <ConfirmDialog title="Delete from Your Library?" message={`This will delete ${playlist.name} for everyone.`} confirmLabel="Delete" onConfirm={() => void handleDelete()} onClose={() => setConfirmingDelete(false)} />}
+      {confirmingDelete && <ConfirmDialog title={t('playlist.deleteTitle')} message={t('playlist.deleteMessage', { name: playlist.name })} confirmLabel={t('playlist.delete')} onConfirm={() => void handleDelete()} onClose={() => setConfirmingDelete(false)} />}
     </>
   )
 }

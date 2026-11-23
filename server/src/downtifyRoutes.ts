@@ -31,7 +31,7 @@ function streamTarget(c: Context): (VideoLookup & { video?: string }) | string {
   return { video, title, artist, album, duration: Number(c.req.query('duration')) || undefined, explicit: c.req.query('explicit') === '1' }
 }
 
-// Only the web app asks for direct; the car app and Alexa keep the file Downtify prepares, which older players decode.
+// Only the web app asks for direct; the Android app and Alexa keep the file Downtify prepares, which older players decode.
 function directCodec(c: Context): AudioCodec | null {
   if (c.req.query('direct') !== '1') return null
   return c.req.query('codec') === 'any' ? 'any' : 'aac'

@@ -1,9 +1,11 @@
 import clsx from 'clsx'
-import { EQ_BANDS, EQ_PRESETS, EQ_RANGE_DB, presetNameFor, useEqualizerStore } from '../player/equalizer'
+import { useT } from '../../i18n'
+import { EQ_BANDS, EQ_PRESETS, EQ_RANGE_DB, presetLabelKey, presetNameFor, useEqualizerStore } from '../player/equalizer'
 
 const bandLabel = (frequency: number) => (frequency >= 1000 ? `${frequency / 1000}k` : String(frequency))
 
 export function EqualizerSettings() {
+  const t = useT()
   const enabled = useEqualizerStore((state) => state.enabled)
   const gains = useEqualizerStore((state) => state.gains)
   const { setEnabled, setGain, applyPreset } = useEqualizerStore.getState()
@@ -13,13 +15,13 @@ export function EqualizerSettings() {
     <div className="py-3">
       <div className="flex items-center justify-between gap-6">
         <div>
-          <p className="text-sm">Equalizer</p>
-          <p className="text-sm text-subdued">Shape the sound on this device. If playback stops when the screen locks on an iPhone, turn it off.</p>
+          <p className="text-sm">{t('accountSettings.equalizer')}</p>
+          <p className="text-sm text-subdued">{t('accountSettings.equalizerDescription')}</p>
         </div>
         <button
           type="button"
           role="switch"
-          aria-label="Equalizer"
+          aria-label={t('accountSettings.equalizer')}
           aria-checked={enabled}
           onClick={() => setEnabled(!enabled)}
           className={clsx('relative h-6 w-11 shrink-0 rounded-full transition-colors', enabled ? 'bg-accent' : 'bg-white/30')}
@@ -39,10 +41,10 @@ export function EqualizerSettings() {
                 onClick={() => applyPreset(name)}
                 className={clsx('rounded-full px-3 py-1 text-xs font-bold transition', preset === name ? 'bg-white text-black' : 'bg-white/10 hover:bg-white/20')}
               >
-                {name}
+                {t(presetLabelKey(name))}
               </button>
             ))}
-            {preset === 'Custom' && <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">Custom</span>}
+            {preset === 'Custom' && <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{t('player.eqCustom')}</span>}
           </div>
           <div className="grid grid-cols-5 gap-x-4 gap-y-5 sm:grid-cols-10">
             {EQ_BANDS.map((frequency, band) => (

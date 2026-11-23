@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { showToast } from '../../components/toastStore'
+import { t } from '../../i18n'
 import { DowntifyApiError, importApi, type PlaylistImport } from '../../lib/downtify'
 import { queryKeys, useCredentials } from '../library/queries'
 import { useGetMusicEnabled } from './hooks'
@@ -37,12 +38,12 @@ export function useStartImport() {
   return async (url: string) => {
     try {
       const started = await importApi.start(credentials, url)
-      showToast(`Importing ${started.name}`)
+      showToast(t('getMusic.importing', { name: started.name }))
       void queryClient.invalidateQueries({ queryKey: importsKey })
       void queryClient.invalidateQueries({ queryKey: queryKeys.playlists })
       navigate(`/playlist/${started.playlistId}`)
     } catch (error) {
-      showToast(error instanceof DowntifyApiError ? error.message : "Couldn't start the import. Try again.")
+      showToast(error instanceof DowntifyApiError ? error.message : t('getMusic.importFailed'))
     }
   }
 }
@@ -55,10 +56,10 @@ export function useRetryImport() {
     setRetrying(true)
     try {
       await importApi.retry(credentials, entry.id)
-      showToast(`Looking again for ${entry.failed} ${entry.failed === 1 ? 'song' : 'songs'}`)
+      showToast(t('getMusic.lookingAgain', { count: entry.failed }))
       await queryClient.invalidateQueries({ queryKey: importsKey })
     } catch (error) {
-      showToast(error instanceof DowntifyApiError ? error.message : "Couldn't retry. Try again.")
+      showToast(error instanceof DowntifyApiError ? error.message : t('getMusic.retryFailed'))
     } finally {
       setRetrying(false)
     }

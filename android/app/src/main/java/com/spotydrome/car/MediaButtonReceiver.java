@@ -5,7 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.view.KeyEvent;
 
-// Receives play/pause/next/previous from DLdash's home screen, Bluetooth and steering-wheel buttons.
+// Receives play/pause/next/previous from DLdash's home screen, and Bluetooth buttons.
 public final class MediaButtonReceiver extends BroadcastReceiver {
 
     @Override

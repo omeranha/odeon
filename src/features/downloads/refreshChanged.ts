@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { showToast } from '../../components/toastStore'
+import { t } from '../../i18n'
+import { isOnline } from '../../lib/connection'
 import { AUDIO_CACHE, audioCacheKey } from '../../lib/offlineCaches'
 import { getAlbum, getSong, getStreamUrl } from '../../lib/subsonic/api'
 import type { SubsonicCredentials } from '../../lib/subsonic/client'
@@ -54,7 +56,7 @@ async function refreshSong(offline: OfflineSong, current: SubsonicSong, credenti
 
 // Navidrome reports a different size once a song's file is replaced (a better-quality copy, a clean or explicit swap).
 export async function refreshChangedDownloads(credentials: SubsonicCredentials): Promise<number> {
-  if (!navigator.onLine) return 0
+  if (!isOnline()) return 0
   const downloaded = await offlineDb.allSongs()
   if (downloaded.length === 0) return 0
   const current = await currentSongs(downloaded, credentials)
@@ -72,7 +74,7 @@ export async function refreshChangedDownloads(credentials: SubsonicCredentials):
       // The old copy stays playable and is tried again at the next check.
     }
   }
-  if (refreshed > 0) showToast(`Updated ${refreshed} downloaded ${refreshed === 1 ? 'song' : 'songs'}.`)
+  if (refreshed > 0) showToast(t('downloads.updated', { count: refreshed }))
   return refreshed
 }
 

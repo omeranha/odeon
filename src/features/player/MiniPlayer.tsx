@@ -1,5 +1,6 @@
 import { Pause, Play } from 'lucide-react'
 import { QualityBadge } from '../../components/QualityBadge'
+import { useT } from '../../i18n'
 import { useDominantColor } from '../../lib/hooks'
 import { SongCover } from '../library/cards'
 import { LikeButton } from '../library/LikeButton'
@@ -11,6 +12,7 @@ import { useTransport } from './transport'
 const COVER_SIZE = 112
 
 export function MiniPlayer() {
+  const t = useT()
   const { song, isPlaying, position, duration, togglePlay, remoteName } = useTransport()
   const color = useDominantColor(useCoverArtUrl(song?.coverArt, COVER_SIZE))
   if (!song) return null
@@ -23,7 +25,7 @@ export function MiniPlayer() {
       <div
         role="button"
         tabIndex={0}
-        aria-label={`Now playing: ${song.title}. Open player`}
+        aria-label={t('player.nowPlayingOpen', { title: song.title })}
         onClick={() => setFullScreenOpen(true)}
         onKeyDown={(event) => event.key === 'Enter' && setFullScreenOpen(true)}
         className="relative flex items-center gap-3 overflow-hidden rounded-md p-2 shadow-lg shadow-black/50 transition-colors"
@@ -40,7 +42,7 @@ export function MiniPlayer() {
         {!remoteName && <LikeButton kind="song" item={song} size="md" className="!text-white data-[starred=true]:!text-accent" />}
         <button
           type="button"
-          aria-label={isPlaying ? 'Pause' : 'Play'}
+          aria-label={isPlaying ? t('player.pause') : t('player.play')}
           onClick={(event) => {
             event.stopPropagation()
             togglePlay()

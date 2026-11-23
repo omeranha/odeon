@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { RemoteSong } from './remote'
 import type { SubsonicCredentials } from './subsonic/client'
 
@@ -27,7 +28,7 @@ function headers(credentials: SubsonicCredentials) {
 
 async function call<T>(credentials: SubsonicCredentials, path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, { ...init, headers: headers(credentials) })
-  if (!response.ok) throw new Error(`Request failed with HTTP ${response.status}`)
+  if (!response.ok) throw new Error(t('remote.requestFailed', { status: response.status }))
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }
 

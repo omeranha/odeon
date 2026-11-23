@@ -3,6 +3,7 @@ import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { CacheFirst } from 'workbox-strategies'
 import { PINNED_COVER_CACHE, RUNTIME_COVER_CACHE } from './lib/offlineCaches'
+import { isCachedSongRequest, serveCachedSong } from './swAudioCache'
 
 declare let self: ServiceWorkerGlobalScope
 
@@ -10,6 +11,8 @@ precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/^\/rest\//, /^\/auth\//, /^\/api\//] }))
+
+registerRoute(({ request, url }) => isCachedSongRequest(request, url), ({ request, url, event }) => serveCachedSong(request, url, event))
 
 const coverStrategy = new CacheFirst({
   cacheName: RUNTIME_COVER_CACHE,

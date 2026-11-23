@@ -1,7 +1,8 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { audioCacheKey, PLAYBACK_CACHE } from '../../lib/offlineCaches'
+import { isOnline } from '../../lib/connection'
+import { audioCacheKey, PLAYBACK_CACHE, SONG_CACHE_MAX_BYTES_PARAM, SONG_CACHE_PARAM, type PlaybackCacheCommand, type PlaybackCacheEvent } from '../../lib/offlineCaches'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { useDownloadStore } from '../downloads/downloadManager'
 
@@ -37,7 +38,7 @@ function db(): Promise<IDBPDatabase<CacheSchema>> {
   return database
 }
 
-// Songs played for a while are kept on the device, the least recently played going first once the limit is reached.
+// Songs are kept on the device from the moment they start playing, the least recently played going first once the limit is reached.
 export const usePlaybackCacheStore = create<PlaybackCacheState>()(
   persist(
     (set) => ({
@@ -96,6 +97,14 @@ export async function clearPlaybackCache() {
   usePlaybackCacheStore.setState({ songs: {} })
 }
 
+function touch(songId: string) {
+  const entry = usePlaybackCacheStore.getState().songs[songId]
+  if (!entry) return
+  const touched = { ...entry, lastPlayedAt: Date.now() }
+  setSongs((songs) => (songs[songId] = touched))
+  void db().then((handle) => handle.put('songs', touched))
+}
+
 // Returns undefined, and forgets the song, when the browser has already dropped the file.
 export async function getCachedAudioUrl(songId: string): Promise<string | undefined> {
   const response = await (await caches.open(PLAYBACK_CACHE)).match(audioCacheKey(songId))
@@ -103,35 +112,122 @@ export async function getCachedAudioUrl(songId: string): Promise<string | undefi
     await forget([songId])
     return undefined
   }
-  const entry = usePlaybackCacheStore.getState().songs[songId]
-  if (entry) {
-    const touched = { ...entry, lastPlayedAt: Date.now() }
-    setSongs((songs) => (songs[songId] = touched))
-    void db().then((handle) => handle.put('songs', touched))
-  }
+  touch(songId)
   return URL.createObjectURL(await response.blob())
 }
 
-const inFlight = new Set<string>()
+const inFlight = new Map<string, AbortController>()
 
-// Fetches the file the player is already streaming, so it should only be called once the song was really listened to.
-export async function cachePlayedSong(song: SubsonicSong, sourceUrl: string) {
-  const { limitMb, songs } = usePlaybackCacheStore.getState()
-  const source = new URL(sourceUrl, window.location.origin)
-  const skip =
-    limitMb === 0 ||
-    !navigator.onLine ||
-    !/^https?:$/.test(source.protocol) ||
-    source.origin !== window.location.origin ||
-    inFlight.has(song.id) ||
-    song.id in songs ||
+// The service worker can save a song while the player streams it, so the file is downloaded once. It announces itself because
+// a worker from before an update, which is still in control until the page reloads, would ignore the request.
+let workerSavesSongs = false
+let workerFailed = false
+const cachedListeners = new Set<(songId: string) => void>()
+const stoppedListeners = new Set<() => void>()
+
+function tellWorker(command: PlaybackCacheCommand) {
+  navigator.serviceWorker?.controller?.postMessage(command)
+}
+
+function greetWorker() {
+  workerSavesSongs = false
+  workerFailed = false
+  tellWorker({ type: 'hello' })
+}
+
+function canSaveThroughWorker(): boolean {
+  return workerSavesSongs && !workerFailed && Boolean(navigator.serviceWorker?.controller)
+}
+
+// A stream the worker handles that the player can't play (a browser that dislikes media from a worker) goes back to plain streaming for the rest of the session.
+export function stopSavingThroughWorker() {
+  workerFailed = true
+}
+
+async function registerSong(songId: string, bytes: number, upcoming: boolean) {
+  const entry: CachedSong = { id: songId, bytes, lastPlayedAt: upcoming ? 0 : Date.now() }
+  await (await db()).put('songs', entry)
+  setSongs((current) => (current[songId] = entry))
+  await enforceLimit()
+  cachedListeners.forEach((listener) => listener(songId))
+}
+
+navigator.serviceWorker?.addEventListener('message', (event: MessageEvent<PlaybackCacheEvent>) => {
+  if (event.data?.type === 'playback-cache-ready') workerSavesSongs = true
+  else if (event.data?.type === 'playback-cache-unsupported') {
+    workerFailed = true
+    stoppedListeners.forEach((listener) => listener())
+  }
+  else if (event.data?.type === 'playback-cached') void registerSong(event.data.songId, event.data.bytes, event.data.upcoming)
+})
+navigator.serviceWorker?.addEventListener('controllerchange', greetWorker)
+greetWorker()
+
+export function onWorkerSavingStopped(listener: () => void): () => void {
+  stoppedListeners.add(listener)
+  return () => stoppedListeners.delete(listener)
+}
+
+export function onPlaybackCached(listener: (songId: string) => void): () => void {
+  cachedListeners.add(listener)
+  return () => cachedListeners.delete(listener)
+}
+
+// Songs that were skipped before they finished downloading are not worth keeping, so only the one now loading carries on.
+export function cancelCaching(keepSongId?: string) {
+  for (const [songId, controller] of inFlight) if (songId !== keepSongId) controller.abort()
+  tellWorker({ type: 'cancel-caching', keepSongId })
+}
+
+function isBlocked(song: SubsonicSong): boolean {
+  return (
+    usePlaybackCacheStore.getState().limitMb === 0 ||
+    !isOnline() ||
     useDownloadStore.getState().songs[song.id]?.state === 'done' ||
     (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
-  if (skip) return
+  )
+}
 
-  inFlight.add(song.id)
+function maxBytesFor(limitMb: number): number {
+  return Math.min(MAX_SONG_BYTES, limitMb * 1024 * 1024)
+}
+
+// Marks the stream URL the player is about to load, so the worker saves the file as it streams it.
+export function withSaveHint(song: SubsonicSong, streamUrl: string): string {
+  if (!canSaveThroughWorker() || song.id in usePlaybackCacheStore.getState().songs || isBlocked(song)) return streamUrl
+  const url = new URL(streamUrl, window.location.origin)
+  if (url.origin !== window.location.origin) return streamUrl
+  url.searchParams.set(SONG_CACHE_PARAM, song.id)
+  url.searchParams.set(SONG_CACHE_MAX_BYTES_PARAM, String(maxBytesFor(usePlaybackCacheStore.getState().limitMb)))
+  return /^https?:/.test(streamUrl) ? url.href : `${url.pathname}${url.search}`
+}
+
+export function isSavedWhileStreaming(streamUrl: string): boolean {
+  return streamUrl.includes(`${SONG_CACHE_PARAM}=`)
+}
+
+// Fetches the file the player is already streaming, for when the worker can't do it along the way. `upcoming` songs have not been
+// heard yet, so they are the first to go when space runs out.
+export async function cacheSong(song: SubsonicSong, sourceUrl: string, upcoming = false) {
+  const { limitMb, songs } = usePlaybackCacheStore.getState()
+  if (song.id in songs) {
+    if (!upcoming) touch(song.id)
+    return
+  }
+  const source = new URL(sourceUrl, window.location.origin)
+  source.searchParams.delete(SONG_CACHE_PARAM)
+  source.searchParams.delete(SONG_CACHE_MAX_BYTES_PARAM)
+  if (isBlocked(song) || !/^https?:$/.test(source.protocol) || source.origin !== window.location.origin || inFlight.has(song.id)) return
+
+  if (canSaveThroughWorker()) {
+    tellWorker({ type: 'cache-song', songId: song.id, url: source.href, maxBytes: maxBytesFor(limitMb), upcoming })
+    return
+  }
+
+  const controller = new AbortController()
+  inFlight.set(song.id, controller)
   try {
-    const response = await fetch(source)
+    const response = await fetch(source, { signal: controller.signal })
     const contentType = response.headers.get('Content-Type') ?? ''
     if (response.status !== 200 || !/^(audio|video)\//.test(contentType)) return
     if (Number(response.headers.get('Content-Length')) > MAX_SONG_BYTES) return
@@ -139,12 +235,9 @@ export async function cachePlayedSong(song: SubsonicSong, sourceUrl: string) {
     if (blob.size === 0 || blob.size > MAX_SONG_BYTES || blob.size > limitMb * 1024 * 1024) return
 
     await (await caches.open(PLAYBACK_CACHE)).put(audioCacheKey(song.id), new Response(blob, { headers: { 'Content-Type': contentType } }))
-    const entry: CachedSong = { id: song.id, bytes: blob.size, lastPlayedAt: Date.now() }
-    await (await db()).put('songs', entry)
-    setSongs((current) => (current[song.id] = entry))
-    await enforceLimit()
+    await registerSong(song.id, blob.size, upcoming)
   } catch {
-    // Offline, out of space or the request was cut off: the song just streams next time.
+    // Offline, out of space, skipped or the request was cut off: the song just streams next time.
   } finally {
     inFlight.delete(song.id)
   }

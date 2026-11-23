@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { requestAuth, requireNavidromeUser } from './auth.ts'
 import type { SubsonicAuth } from './navidrome.ts'
 
-// One playback session per account, shared by the user's devices (browsers, phones, the car tablet). Every device
+// One playback session per account, shared by the user's devices (browsers, phones, the Android app). Every device
 // reports what it plays and long-polls for commands. The device that starts playing becomes the active one and the
 // others are told to pause, so only one plays at a time; any device can control the active one or move playback.
 
@@ -46,7 +46,7 @@ type Command = { type: string; positionMs?: number; index?: number; songs?: Remo
 interface Device {
   id: string
   name: string
-  kind: 'browser' | 'car' | 'other'
+  kind: 'browser' | 'android' | 'other'
   lastSeen: number
   state: RemoteState | null
   reportedPlaying?: boolean
@@ -179,7 +179,7 @@ export function remoteRoutes() {
     const body = ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>
     const state = (body.state ?? {}) as Record<string, unknown>
     device.name = text(body.name, 40) ?? device.name
-    device.kind = body.kind === 'browser' || body.kind === 'car' ? body.kind : device.kind
+    device.kind = body.kind === 'browser' || body.kind === 'android' ? body.kind : device.kind
     device.lastSeen = Date.now()
     const reportedSong = cleanSong(state.song)
     if (device.pendingTransfer && Date.now() < device.pendingTransfer.until && reportedSong?.id !== device.pendingTransfer.songId) return c.json({ active: session.activeId === device.id })

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { showToast } from '../../components/toastStore'
+import { useT } from '../../i18n'
 import { accountApi, messageFor } from '../../lib/account'
 import { usePlayerStore } from '../player/playerStore'
 import { credentialsOf, useCurrentProfile, useProfileStore } from '../profiles/profileStore'
@@ -8,6 +9,7 @@ import { pillButton } from './SecuritySettings'
 const inputClass = 'w-full rounded bg-highlight px-3 py-2 text-base outline-none focus:ring-2 focus:ring-white md:text-sm'
 
 export function UsernameSettings() {
+  const t = useT()
   const profile = useCurrentProfile()
   const rename = useProfileStore((state) => state.rename)
   const [editing, setEditing] = useState(false)
@@ -27,10 +29,10 @@ export function UsernameSettings() {
       rename(profile.id, renamed.username)
       // Songs streamed from YouTube Music carry the old name in their links.
       usePlayerStore.getState().clear()
-      showToast('Username changed. Sign in again on your other devices.')
+      showToast(t('accountSettings.usernameChanged'))
       setEditing(false)
     } catch (error) {
-      showToast(messageFor(error, "The username couldn't be changed"))
+      showToast(messageFor(error, t('accountSettings.usernameChangeFailed')))
     } finally {
       setBusy(false)
     }
@@ -41,7 +43,7 @@ export function UsernameSettings() {
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold">{profile.username}</p>
-          {profile.isAdmin && <p className="text-sm text-subdued">Administrator</p>}
+          {profile.isAdmin && <p className="text-sm text-subdued">{t('accountSettings.administrator')}</p>}
         </div>
         <button
           type="button"
@@ -51,7 +53,7 @@ export function UsernameSettings() {
           }}
           className={pillButton}
         >
-          Change username
+          {t('accountSettings.changeUsername')}
         </button>
       </div>
     )
@@ -59,14 +61,14 @@ export function UsernameSettings() {
 
   return (
     <form onSubmit={(event) => void save(event)} className="flex min-w-0 flex-1 flex-col gap-2">
-      <input value={value} onChange={(event) => setValue(event.target.value)} required maxLength={64} pattern="[\p{L}\p{N}._@\-]+" autoCapitalize="none" autoComplete="off" spellCheck={false} autoFocus aria-label="Username" className={inputClass} />
-      <p className="text-xs text-subdued">Letters, numbers, dots, dashes, underscores and @. Your other devices will need to sign in again, and playback here stops.</p>
+      <input value={value} onChange={(event) => setValue(event.target.value)} required maxLength={64} pattern="[\p{L}\p{N}._@\-]+" autoCapitalize="none" autoComplete="off" spellCheck={false} autoFocus aria-label={t('accountSettings.username')} className={inputClass} />
+      <p className="text-xs text-subdued">{t('accountSettings.usernameRules')}</p>
       <div className="flex items-center gap-3">
         <button type="submit" disabled={busy || value.trim().length === 0} className={pillButton}>
-          Save
+          {t('accountSettings.save')}
         </button>
         <button type="button" disabled={busy} onClick={() => setEditing(false)} className="text-sm text-subdued hover:text-white">
-          Cancel
+          {t('accountSettings.cancel')}
         </button>
       </div>
     </form>

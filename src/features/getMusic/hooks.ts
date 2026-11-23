@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { showToast } from '../../components/toastStore'
+import { t } from '../../i18n'
 import { DowntifyApiError, downtifyApi, getDowntifyStatus, isMusicLink, type CatalogTrack, type DownloadJob } from '../../lib/downtify'
 import { useCredentials } from '../library/queries'
 
@@ -33,12 +34,12 @@ export function useRequestDownload() {
   return async (tracks: CatalogTrack[]) => {
     try {
       const result = await downtifyApi.download(credentials, tracks.map((track) => track.id))
-      showToast(result.queued === 1 ? `Getting ${tracks[0].title}` : `Getting ${result.queued} songs`)
-      if (result.unverified) showToast(`${result.unverified === 1 ? "1 song couldn't" : `${result.unverified} songs couldn't`} be matched exactly on YouTube Music, so Downtify picked the closest one.`)
+      showToast(result.queued === 1 ? t('getMusic.gettingTitle', { title: tracks[0].title }) : t('getMusic.gettingSongs', { songs: t('common.songs', { count: result.queued }) }))
+      if (result.unverified) showToast(t('getMusic.unmatched', { count: result.unverified }))
       void queryClient.invalidateQueries({ queryKey: getMusicKeys.queue })
       return true
     } catch (error) {
-      showToast(error instanceof DowntifyApiError ? error.message : "Couldn't start the download. Try again.")
+      showToast(error instanceof DowntifyApiError ? error.message : t('getMusic.downloadFailed'))
       return false
     }
   }

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { showToast } from '../../components/toastStore'
+import { t } from '../../i18n'
 import { AUDIO_CACHE, audioCacheKey, COVER_SIZES, PINNED_COVER_CACHE } from '../../lib/offlineCaches'
 import { getCoverArtUrl, getStreamUrl } from '../../lib/subsonic/api'
 import type { SubsonicCredentials } from '../../lib/subsonic/client'
@@ -125,7 +126,7 @@ async function downloadSong(song: SubsonicSong, context: DownloadContext) {
     if (useDownloadStore.getState().songs[song.id]) setSong(song.id, { state: 'error', progress: 0 })
     if (!failureToastShown) {
       failureToastShown = true
-      showToast("Some songs couldn't be downloaded. Try again when you're online.")
+      showToast(t('downloads.failed'))
       setTimeout(() => (failureToastShown = false), 10000)
     }
   }

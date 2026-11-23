@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { useT } from '../../i18n'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { useGetMusicEnabled } from '../getMusic/hooks'
 import { useCredentials } from '../library/queries'
@@ -23,14 +24,15 @@ function useSimilarSongs(seed: SubsonicSong | undefined, count: number) {
 
 // Appears once its songs have loaded, so the results above it don't move while it fetches.
 export function SimilarSongsSection({ seed, exclude }: { seed: SubsonicSong; exclude: SubsonicSong[] }) {
+  const t = useT()
   const { data } = useSimilarSongs(seed, 20)
   const songs = useMemo(() => withoutKnown(data ?? [], exclude).slice(0, VISIBLE), [data, exclude])
   if (songs.length === 0) return null
 
   return (
     <section className="mb-6">
-      <h2 className="mb-2 truncate px-4 text-xl font-bold md:px-6 md:text-2xl">Similar to {seed.title}</h2>
-      <TrackList songs={songs} source={{ type: 'search', name: `Similar to ${seed.title}` }} showAlbum showCover showHeader={false} />
+      <h2 className="mb-2 truncate px-4 text-xl font-bold md:px-6 md:text-2xl">{t('recommendations.similarTo', { title: seed.title })}</h2>
+      <TrackList songs={songs} source={{ type: 'search', name: t('recommendations.similarTo', { title: seed.title }) }} showAlbum showCover showHeader={false} />
     </section>
   )
 }

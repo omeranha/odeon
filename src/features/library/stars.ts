@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 import { create } from 'zustand'
 import { showToast } from '../../components/toastStore'
+import { t, type MessageKey } from '../../i18n'
 import { likedSongsApi } from '../../lib/activity'
 import { toRemoteSong } from '../../lib/remote'
 import { setStarred, type StarKind } from '../../lib/subsonic/api'
@@ -24,10 +25,10 @@ export const useStarStore = create<StarOverrideState>()((set) => ({
   reset: () => set({ overrides: {} }),
 }))
 
-const messages: Record<StarKind, { added: string; removed: string }> = {
-  song: { added: 'Added to Liked Songs', removed: 'Removed from Liked Songs' },
-  album: { added: 'Saved to Your Library', removed: 'Removed from Your Library' },
-  artist: { added: 'Following', removed: 'Unfollowed' },
+const messages: Record<StarKind, { added: MessageKey; removed: MessageKey }> = {
+  song: { added: 'library.addedToLikedSongs', removed: 'library.removedFromLikedSongs' },
+  album: { added: 'library.savedToLibrary', removed: 'library.removedFromLibrary' },
+  artist: { added: 'library.following', removed: 'library.unfollowed' },
 }
 
 export function useIsStarred(item: { id: string; starred?: string }): boolean {
@@ -53,11 +54,11 @@ export function useToggleStar() {
       set(id, starred)
       try {
         await setStarred(credentialsOf(profile), kind, id, starred)
-        showToast(starred ? messages[kind].added : messages[kind].removed)
+        showToast(t(starred ? messages[kind].added : messages[kind].removed))
         void queryClient.invalidateQueries({ queryKey: queryKeys.starred })
       } catch {
         set(id, !starred)
-        showToast("Couldn't update your library. Try again.")
+        showToast(t('library.updateLibraryFailed'))
       }
     },
     [profile, queryClient],
@@ -78,11 +79,11 @@ export function useToggleSongLike() {
       set(song.id, liked)
       try {
         await (liked ? likedSongsApi.add(credentials, toRemoteSong(song)) : likedSongsApi.remove(credentials, song.id))
-        showToast(liked ? messages.song.added : messages.song.removed)
+        showToast(t(liked ? messages.song.added : messages.song.removed))
         void queryClient.invalidateQueries({ queryKey: queryKeys.likedSongs })
       } catch {
         set(song.id, !liked)
-        showToast("Couldn't update your liked songs. Try again.")
+        showToast(t('library.updateLikedSongsFailed'))
       }
     },
     [profile, queryClient, toggleStar],

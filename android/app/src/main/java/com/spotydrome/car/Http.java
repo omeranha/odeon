@@ -50,7 +50,7 @@ final class Http {
         }
         connection.setConnectTimeout(15_000);
         connection.setReadTimeout(30_000);
-        connection.setRequestProperty("User-Agent", "OdeonCar/" + BuildConfig.VERSION_NAME);
+        connection.setRequestProperty("User-Agent", "OdeonAndroid/" + BuildConfig.VERSION_NAME);
         return connection;
     }
 

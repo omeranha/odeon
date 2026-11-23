@@ -2,7 +2,7 @@ import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Dialog } from '../../components/Dialog'
 import { showToast } from '../../components/toastStore'
-import { pluralize } from '../../lib/format'
+import { useT } from '../../i18n'
 import type { SubsonicPlaylist, SubsonicSong } from '../../lib/subsonic/types'
 import { CoverArt } from '../library/cards'
 import { useLibraryFetchers, usePlaylists } from '../library/queries'
@@ -18,6 +18,7 @@ export function AddToPlaylistDialog() {
 }
 
 function AddToPlaylistContent({ songs, onClose }: { songs: SubsonicSong[]; onClose: () => void }) {
+  const t = useT()
   const profile = useCurrentProfile()
   const { data: playlists = [], isPending } = usePlaylists()
   const fetchers = useLibraryFetchers()
@@ -34,10 +35,10 @@ function AddToPlaylistContent({ songs, onClose }: { songs: SubsonicSong[]; onClo
       const details = await fetchers.playlist(playlist.id)
       const existing = new Set(details.entry?.map((song) => song.id))
       const alreadyAdded = songIds.every((id) => existing.has(id))
-      if (alreadyAdded && !window.confirm(`${songs.length === 1 ? 'This song is' : 'These songs are'} already in ${playlist.name}. Add anyway?`)) return
+      if (alreadyAdded && !window.confirm(t('playlists.alreadyIn', { count: songs.length, name: playlist.name }))) return
       if (await addSongs(playlist, songIds)) onClose()
     } catch {
-      showToast("Couldn't load the playlist. Try again.")
+      showToast(t('playlists.loadFailed'))
     } finally {
       setBusy(false)
     }
@@ -49,23 +50,23 @@ function AddToPlaylistContent({ songs, onClose }: { songs: SubsonicSong[]; onClo
     const created = await create(name, songIds)
     setBusy(false)
     if (created) {
-      showToast(`Added to ${created.name}`)
+      showToast(t('playlists.addedTo', { name: created.name }))
       onClose()
     }
   }
 
   return (
-    <Dialog title="Add to playlist" onClose={onClose}>
+    <Dialog title={t('playlists.addToPlaylist')} onClose={onClose}>
       <label className="mb-3 flex items-center gap-2 rounded bg-highlight px-3 py-2 focus-within:ring-2 focus-within:ring-white">
         <Search className="size-4 text-subdued" />
-        <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Find a playlist" className="w-full bg-transparent text-base outline-none placeholder:text-subdued md:text-sm" />
+        <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t('playlists.findPlaceholder')} className="w-full bg-transparent text-base outline-none placeholder:text-subdued md:text-sm" />
       </label>
 
       <button type="button" disabled={busy} onClick={() => void handleCreate()} className="flex w-full items-center gap-3 rounded p-2 text-left hover:bg-highlight disabled:opacity-50">
         <span className="grid size-12 place-items-center rounded bg-highlight">
           <Plus className="size-6" />
         </span>
-        <span className="font-semibold">New playlist</span>
+        <span className="font-semibold">{t('playlists.new')}</span>
       </button>
 
       <ul className="mt-1">
@@ -75,13 +76,13 @@ function AddToPlaylistContent({ songs, onClose }: { songs: SubsonicSong[]; onClo
               <CoverArt coverArtId={playlist.coverArt} size={96} kind="playlist" className="size-12 rounded" />
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{playlist.name}</span>
-                <span className="block truncate text-sm text-subdued">{pluralize(playlist.songCount, 'song')}</span>
+                <span className="block truncate text-sm text-subdued">{t('common.songs', { count: playlist.songCount })}</span>
               </span>
             </button>
           </li>
         ))}
       </ul>
-      {!isPending && editable.length === 0 && <p className="py-4 text-center text-sm text-subdued">{term ? 'No playlists match your search.' : "You don't have any playlists yet."}</p>}
+      {!isPending && editable.length === 0 && <p className="py-4 text-center text-sm text-subdued">{term ? t('playlists.noMatch') : t('playlists.none')}</p>}
     </Dialog>
   )
 }

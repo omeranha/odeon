@@ -1,9 +1,11 @@
 import { LoaderCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useT } from '../i18n'
 
 export function LoadingState() {
+  const t = useT()
   return (
-    <div className="grid place-items-center py-24" role="status" aria-label="Loading">
+    <div className="grid place-items-center py-24" role="status" aria-label={t('common.loading')}>
       <LoaderCircle className="size-8 animate-spin text-subdued" />
     </div>
   )

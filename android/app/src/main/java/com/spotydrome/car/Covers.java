@@ -21,7 +21,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-// Cover art, kept small for a 512 MB tablet: decoded at display size, cached in memory and on disk so covers
+// Cover art, kept small for devices with little memory: decoded at display size, cached in memory and on disk so covers
 // also show offline. Library covers come from Navidrome; songs not in the library yet have a direct image URL.
 final class Covers {
 

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { SubsonicCredentials } from './subsonic/client'
 import type { SubsonicSong } from './subsonic/types'
 
@@ -29,7 +30,7 @@ export interface RemoteState {
 export interface RemoteDevice {
   id: string
   name: string
-  kind: 'browser' | 'car' | 'other'
+  kind: 'browser' | 'android' | 'other'
   online: boolean
   active: boolean
   state: RemoteState | null
@@ -59,7 +60,7 @@ async function call<T>(credentials: SubsonicCredentials, path: string, init: Req
   const response = await fetch(`/api/remote${path}`, { ...init, headers: headers(credentials) })
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string }
-    throw new Error(body.error ?? `Request failed with HTTP ${response.status}`)
+    throw new Error(body.error ?? t('remote.requestFailed', { status: response.status }))
   }
   return response.status === 204 || response.status === 202 ? (undefined as T) : ((await response.json()) as T)
 }

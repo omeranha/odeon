@@ -4,7 +4,7 @@ import { coverSizeBucket } from '../../lib/offlineCaches'
 import * as api from '../../lib/subsonic/api'
 import type { SubsonicCredentials } from '../../lib/subsonic/client'
 import type { AlbumListType } from '../../lib/subsonic/types'
-import { offlineAlbum, offlinePlaylist, offlinePlaylists, offlineSearch, offlineStarred, withOfflineFallback } from '../downloads/offlineFallback'
+import { offlineAlbum, offlineLikedSongs, offlinePlaylist, offlinePlaylists, offlineSearch, offlineStarred, snapshotKeys, withOfflineFallback } from '../downloads/offlineFallback'
 import { credentialsOf, useCurrentProfile } from '../profiles/profileStore'
 
 export const queryKeys = {
@@ -24,6 +24,14 @@ export function useCredentials(): SubsonicCredentials {
   return credentialsOf(useCurrentProfile())
 }
 
+function fetchAlbum(credentials: SubsonicCredentials, id: string, signal?: AbortSignal) {
+  return withOfflineFallback(() => api.getAlbum(credentials, id, signal), () => offlineAlbum(credentials.username, id), { scope: credentials.username, key: snapshotKeys.album(id) })
+}
+
+function fetchPlaylist(credentials: SubsonicCredentials, id: string, signal?: AbortSignal) {
+  return withOfflineFallback(() => api.getPlaylist(credentials, id, signal), () => offlinePlaylist(credentials.username, id), { scope: credentials.username, key: snapshotKeys.playlist(id) })
+}
+
 export function useAlbumList(type: AlbumListType, size: number) {
   const credentials = useCredentials()
   return useQuery({ queryKey: queryKeys.albumList(type, size), queryFn: ({ signal }) => api.getAlbumList(credentials, type, size, signal) })
@@ -31,7 +39,7 @@ export function useAlbumList(type: AlbumListType, size: number) {
 
 export function useAlbum(id: string) {
   const credentials = useCredentials()
-  return useQuery({ queryKey: queryKeys.album(id), queryFn: ({ signal }) => withOfflineFallback(() => api.getAlbum(credentials, id, signal), () => offlineAlbum(id)) })
+  return useQuery({ queryKey: queryKeys.album(id), queryFn: ({ signal }) => fetchAlbum(credentials, id, signal) })
 }
 
 export function useArtist(id: string | undefined) {
@@ -57,30 +65,30 @@ export function useSearch(query: string) {
 
 export function useStarred() {
   const credentials = useCredentials()
-  return useQuery({ queryKey: queryKeys.starred, queryFn: ({ signal }) => withOfflineFallback(() => api.getStarred(credentials, signal), offlineStarred) })
+  return useQuery({ queryKey: queryKeys.starred, queryFn: ({ signal }) => withOfflineFallback(() => api.getStarred(credentials, signal), () => offlineStarred(credentials.username), { scope: credentials.username, key: snapshotKeys.starred }) })
 }
 
 export function useExternalLikes() {
   const credentials = useCredentials()
-  return useQuery({ queryKey: queryKeys.likedSongs, queryFn: () => likedSongsApi.list(credentials), retry: false })
+  return useQuery({ queryKey: queryKeys.likedSongs, queryFn: () => withOfflineFallback(() => likedSongsApi.list(credentials), () => offlineLikedSongs(credentials.username), { scope: credentials.username, key: snapshotKeys.likedSongs }), retry: false })
 }
 
 export function usePlaylists() {
   const credentials = useCredentials()
-  return useQuery({ queryKey: queryKeys.playlists, queryFn: ({ signal }) => withOfflineFallback(() => api.getPlaylists(credentials, signal), offlinePlaylists) })
+  return useQuery({ queryKey: queryKeys.playlists, queryFn: ({ signal }) => withOfflineFallback(() => api.getPlaylists(credentials, signal), () => offlinePlaylists(credentials.username), { scope: credentials.username, key: snapshotKeys.playlists }) })
 }
 
 export function usePlaylist(id: string) {
   const credentials = useCredentials()
-  return useQuery({ queryKey: queryKeys.playlist(id), queryFn: ({ signal }) => withOfflineFallback(() => api.getPlaylist(credentials, id, signal), () => offlinePlaylist(id)) })
+  return useQuery({ queryKey: queryKeys.playlist(id), queryFn: ({ signal }) => fetchPlaylist(credentials, id, signal) })
 }
 
 export function useLibraryFetchers() {
   const queryClient = useQueryClient()
   const credentials = useCredentials()
   return {
-    album: (id: string) => queryClient.fetchQuery({ queryKey: queryKeys.album(id), queryFn: ({ signal }) => withOfflineFallback(() => api.getAlbum(credentials, id, signal), () => offlineAlbum(id)) }),
-    playlist: (id: string) => queryClient.fetchQuery({ queryKey: queryKeys.playlist(id), queryFn: ({ signal }) => withOfflineFallback(() => api.getPlaylist(credentials, id, signal), () => offlinePlaylist(id)) }),
+    album: (id: string) => queryClient.fetchQuery({ queryKey: queryKeys.album(id), queryFn: ({ signal }) => fetchAlbum(credentials, id, signal) }),
+    playlist: (id: string) => queryClient.fetchQuery({ queryKey: queryKeys.playlist(id), queryFn: ({ signal }) => fetchPlaylist(credentials, id, signal) }),
   }
 }
 

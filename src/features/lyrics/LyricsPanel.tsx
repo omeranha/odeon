@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { useT } from '../../i18n'
 import { usePlayerStore } from '../player/playerStore'
 import { useTransport } from '../player/transport'
 import { activeLineIndex, useLyrics } from './lyrics'
@@ -12,6 +13,7 @@ export function LyricsPanel() {
 }
 
 function LyricsView() {
+  const t = useT()
   const { song, position, seek } = useTransport()
   const { data, isPending } = useLyrics(song)
   const setLyricsOpen = usePlayerStore((state) => state.setLyricsOpen)
@@ -24,22 +26,22 @@ function LyricsView() {
   }, [active])
 
   return (
-    <aside aria-label="Lyrics" className="fixed inset-0 z-[55] flex flex-col bg-surface pt-[env(safe-area-inset-top)] md:static md:z-auto md:w-80 md:shrink-0 md:rounded-lg md:pt-0 lg:w-[340px]">
+    <aside aria-label={t('lyrics.title')} className="fixed inset-0 z-[55] flex flex-col bg-surface pt-[env(safe-area-inset-top)] md:static md:z-auto md:w-80 md:shrink-0 md:rounded-lg md:pt-0 lg:w-[340px]">
       <header className="flex items-center justify-between gap-3 px-4 py-4">
         <div className="min-w-0">
-          <h2 className="font-bold">Lyrics</h2>
+          <h2 className="font-bold">{t('lyrics.title')}</h2>
           {song && <p className="truncate text-xs text-subdued">{song.title}</p>}
         </div>
-        <button type="button" aria-label="Close lyrics" onClick={() => setLyricsOpen(false)} className="grid size-8 place-items-center rounded-full text-subdued hover:bg-highlight hover:text-white">
+        <button type="button" aria-label={t('lyrics.close')} onClick={() => setLyricsOpen(false)} className="grid size-8 place-items-center rounded-full text-subdued hover:bg-highlight hover:text-white">
           <X className="size-5" />
         </button>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         {!song ? (
-          <p className="text-sm text-subdued">Play something to see its lyrics.</p>
+          <p className="text-sm text-subdued">{t('lyrics.playSomething')}</p>
         ) : isPending ? (
-          <p className="text-sm text-subdued">Looking for lyrics…</p>
+          <p className="text-sm text-subdued">{t('lyrics.searching')}</p>
         ) : synced ? (
           <ol className="flex flex-col gap-3 py-[30%]">
             {synced.map((line, index) => (
@@ -58,7 +60,7 @@ function LyricsView() {
         ) : data?.plain ? (
           <p className="py-2 text-base leading-relaxed whitespace-pre-wrap">{data.plain}</p>
         ) : (
-          <p className="text-sm text-subdued">No lyrics found for this song.</p>
+          <p className="text-sm text-subdued">{t('lyrics.none')}</p>
         )}
       </div>
     </aside>

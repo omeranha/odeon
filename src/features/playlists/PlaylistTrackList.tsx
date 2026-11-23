@@ -3,6 +3,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useT } from '../../i18n'
 import type { PlaylistWithSongs, SubsonicSong } from '../../lib/subsonic/types'
 import { TrackListHeader, TrackRow, type TrackRowProps } from '../library/TrackList'
 import { usePlayerStore } from '../player/playerStore'
@@ -24,6 +25,7 @@ function withKeys(songs: SubsonicSong[]): KeyedSong[] {
 }
 
 export function PlaylistTrackList({ playlist, editable }: { playlist: PlaylistWithSongs; editable: boolean }) {
+  const t = useT()
   const songs = playlist.entry ?? []
   const [items, setItems] = useState(() => withKeys(songs))
   const [syncedSongs, setSyncedSongs] = useState(songs)
@@ -72,7 +74,7 @@ export function PlaylistTrackList({ playlist, editable }: { playlist: PlaylistWi
               showAlbum
               showCover
               onPlay={() => play(index)}
-              extraMenuItems={editable ? [{ label: 'Remove from this playlist', icon: Trash2, onSelect: () => void removeSong(playlist, index) }] : []}
+              extraMenuItems={editable ? [{ label: t('playlists.removeFromThis'), icon: Trash2, onSelect: () => void removeSong(playlist, index) }] : []}
             />
           ))}
         </SortableContext>
@@ -82,11 +84,12 @@ export function PlaylistTrackList({ playlist, editable }: { playlist: PlaylistWi
 }
 
 function SortableTrackRow({ id, editable, ...rowProps }: TrackRowProps & { id: string; editable: boolean }) {
+  const t = useT()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !editable })
   const style = { transform: CSS.Translate.toString(transform), transition, position: 'relative' as const, zIndex: isDragging ? 10 : undefined }
 
   const handle = editable ? (
-    <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Reorder ${rowProps.song.title}`} onClick={(event) => event.stopPropagation()} className="cursor-grab touch-none text-subdued hover:text-white active:cursor-grabbing md:opacity-0 md:group-hover:opacity-100">
+    <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t('playlists.reorder', { title: rowProps.song.title })} onClick={(event) => event.stopPropagation()} className="cursor-grab touch-none text-subdued hover:text-white active:cursor-grabbing md:opacity-0 md:group-hover:opacity-100">
       <GripVertical className="size-5" />
     </button>
   ) : null

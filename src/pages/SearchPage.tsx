@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { LoadingState, MessageState } from '../components/PageState'
 import { PlayButton } from '../components/PlayButton'
+import { useT, type MessageKey } from '../i18n'
 import { useDebouncedValue } from '../lib/hooks'
 import type { SearchResults, SubsonicPlaylist, SubsonicSong } from '../lib/subsonic/types'
 import { AlbumCard, ArtistCard, CardGrid, CoverArt, PlaylistCard, Shelf, SongCover } from '../features/library/cards'
@@ -28,18 +29,23 @@ type Filter = 'all' | 'songs' | 'artists' | 'albums' | 'playlists'
 const PREFETCH_RESULTS = 3
 const PREFETCH_DELAY_MS = 400
 
-const filterOptions: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'songs', label: 'Songs' },
-  { value: 'artists', label: 'Artists' },
-  { value: 'albums', label: 'Albums' },
-  { value: 'playlists', label: 'Playlists' },
+const filterOptions: { value: Filter; labelKey: MessageKey }[] = [
+  { value: 'all', labelKey: 'search.filterAll' },
+  { value: 'songs', labelKey: 'search.songs' },
+  { value: 'artists', labelKey: 'search.artists' },
+  { value: 'albums', labelKey: 'search.albums' },
+  { value: 'playlists', labelKey: 'search.playlists' },
 ]
 
-const searchSource = { type: 'search' as const, name: 'Search' }
 const noResults: SearchResults = { artists: [], albums: [], songs: [] }
 
+function useSearchSource() {
+  const t = useT()
+  return useMemo(() => ({ type: 'search' as const, name: t('search.title') }), [t])
+}
+
 export function SearchPage() {
+  const t = useT()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const credentials = useCredentials()
@@ -68,10 +74,10 @@ export function SearchPage() {
   return (
     <div className="pb-8">
       <div className="sticky top-0 z-10 bg-surface px-4 pt-4 pb-3 md:hidden">
-        <h1 className="mb-4 text-2xl font-bold">Search</h1>
+        <h1 className="mb-4 text-2xl font-bold">{t('search.title')}</h1>
         <label className="flex h-12 items-center gap-3 rounded-md bg-white px-3 text-black">
           <Search className="size-6" />
-          <input type="search" value={query} onChange={(event) => handleQueryChange(event.target.value)} placeholder="What do you want to listen to?" className="w-full bg-transparent text-base font-medium outline-none placeholder:text-neutral-600" />
+          <input type="search" value={query} onChange={(event) => handleQueryChange(event.target.value)} placeholder={t('search.placeholder')} className="w-full bg-transparent text-base font-medium outline-none placeholder:text-neutral-600" />
         </label>
       </div>
 
@@ -81,7 +87,7 @@ export function SearchPage() {
             <RecentSearches />
           </div>
         ) : (
-          <MessageState title="Play what you love" message="Search for artists, albums, songs and playlists." />
+          <MessageState title={t('search.emptyTitle')} message={t('search.emptyMessage')} />
         )
       ) : showLink ? (
         <div className="pt-2 md:pt-6">
@@ -92,14 +98,14 @@ export function SearchPage() {
           <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 pt-2 pb-4 md:px-6 md:pt-6">
             {filterOptions.map((option) => (
               <button key={option.value} type="button" aria-pressed={filter === option.value} onClick={() => setFilter(option.value)} className={clsx('shrink-0 rounded-full px-3 py-1.5 text-sm transition', filter === option.value ? 'bg-white text-black' : 'bg-highlight hover:bg-white/20')}>
-                {option.label}
+                {t(option.labelKey)}
               </button>
             ))}
           </div>
           {isPending && !results ? (
             <LoadingState />
           ) : isError && !getMusicEnabled ? (
-            <MessageState title="Search failed" message="Check your connection and try again." />
+            <MessageState title={t('search.failedTitle')} message={t('search.failedMessage')} />
           ) : (
             <Results results={library} extraSongs={catalogSongs} extraPending={catalogPending} playlists={matchingPlaylists} filter={filter} query={debouncedQuery} />
           )}
@@ -110,6 +116,8 @@ export function SearchPage() {
 }
 
 function Results({ results, extraSongs, extraPending, playlists, filter, query }: { results: SearchResults; extraSongs: SubsonicSong[]; extraPending: boolean; playlists: SubsonicPlaylist[]; filter: Filter; query: string }) {
+  const t = useT()
+  const searchSource = useSearchSource()
   const { main: songs, more: otherVersions } = useMemo(() => organizeSearchSongs(mergeSources(results.songs, extraSongs), query), [results.songs, extraSongs, query])
   useEffect(() => {
     if (extraPending) return
@@ -119,7 +127,7 @@ function Results({ results, extraSongs, extraPending, playlists, filter, query }
   const counts: Record<Filter, number> = { all: songs.length + results.artists.length + results.albums.length + playlists.length, songs: songs.length, artists: results.artists.length, albums: results.albums.length, playlists: playlists.length }
   if (counts[filter] === 0) {
     if (extraPending && (filter === 'all' || filter === 'songs')) return <LoadingState />
-    return <MessageState title={`No results found for "${query}"`} message="Check the spelling, or try fewer or different keywords." />
+    return <MessageState title={t('search.noResultsTitle', { query })} message={t('search.noResultsMessage')} />
   }
 
   if (filter === 'songs') {
@@ -140,7 +148,7 @@ function Results({ results, extraSongs, extraPending, playlists, filter, query }
         <TopResult results={results} song={songs[0]} />
         {songs.length > 0 && (
           <section className="min-w-0">
-            <h2 className="mb-2 text-xl font-bold md:text-2xl">Songs</h2>
+            <h2 className="mb-2 text-xl font-bold md:text-2xl">{t('search.songs')}</h2>
             <div className="-mx-4">
               <TrackList songs={songs.slice(0, 4)} source={searchSource} showCover showHeader={false} />
             </div>
@@ -150,21 +158,21 @@ function Results({ results, extraSongs, extraPending, playlists, filter, query }
       <OtherVersions songs={otherVersions} />
       {songs[0] && <SimilarSongsSection seed={songs[0]} exclude={songs} />}
       {results.artists.length > 0 && (
-        <Shelf title="Artists">
+        <Shelf title={t('search.artists')}>
           {results.artists.map((artist) => (
             <ArtistCard key={artist.id} artist={artist} />
           ))}
         </Shelf>
       )}
       {results.albums.length > 0 && (
-        <Shelf title="Albums">
+        <Shelf title={t('search.albums')}>
           {results.albums.map((album) => (
             <AlbumCard key={album.id} album={album} />
           ))}
         </Shelf>
       )}
       {playlists.length > 0 && (
-        <Shelf title="Playlists">
+        <Shelf title={t('search.playlists')}>
           {playlists.map((playlist) => (
             <PlaylistCard key={playlist.id} playlist={playlist} />
           ))}
@@ -176,12 +184,14 @@ function Results({ results, extraSongs, extraPending, playlists, filter, query }
 
 // Remixes, covers, karaoke and the like that the search did not ask for, one tap away instead of mixed into the results.
 function OtherVersions({ songs }: { songs: SubsonicSong[] }) {
+  const t = useT()
+  const searchSource = useSearchSource()
   const [open, setOpen] = useState(false)
   if (songs.length === 0) return null
   return (
     <section className="mb-6 px-4 md:px-6">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-full border border-white/40 px-4 py-1.5 text-sm font-bold transition hover:scale-105 hover:border-white">
-        {open ? 'Hide other versions' : `Show ${songs.length} other ${songs.length === 1 ? 'version' : 'versions'}`}
+        {open ? t('search.hideVersions') : t('search.showVersions', { count: songs.length })}
       </button>
       {open && (
         <div className="-mx-4 mt-3 md:-mx-6">
@@ -193,6 +203,8 @@ function OtherVersions({ songs }: { songs: SubsonicSong[] }) {
 }
 
 function TopResult({ results, song }: { results: SearchResults; song?: SubsonicSong }) {
+  const t = useT()
+  const searchSource = useSearchSource()
   const artist = results.artists[0]
   const album = results.albums[0]
   const albumSource = { type: 'album' as const, id: album?.id ?? '', name: album?.name ?? '' }
@@ -200,7 +212,7 @@ function TopResult({ results, song }: { results: SearchResults; song?: SubsonicS
   const playCollection = usePlayRemoteCollection()
 
   const cardClass = 'group relative flex flex-col gap-4 rounded-lg bg-white/5 p-5 transition-colors hover:bg-white/10'
-  const heading = <h2 className="mb-2 text-xl font-bold md:text-2xl">Top result</h2>
+  const heading = <h2 className="mb-2 text-xl font-bold md:text-2xl">{t('search.topResult')}</h2>
 
   if (artist) {
     return (
@@ -210,7 +222,7 @@ function TopResult({ results, song }: { results: SearchResults; song?: SubsonicS
           <CoverArt coverArtId={artist.coverArt ?? artist.id} size={200} kind="artist" className="size-24 rounded-full shadow-lg" />
           <div>
             <p className="truncate text-3xl font-bold">{artist.name}</p>
-            <p className="mt-1 text-sm text-subdued">Artist</p>
+            <p className="mt-1 text-sm text-subdued">{t('search.typeArtist')}</p>
           </div>
         </Link>
       </section>
@@ -225,7 +237,7 @@ function TopResult({ results, song }: { results: SearchResults; song?: SubsonicS
           <CoverArt coverArtId={album.coverArt} size={200} className="size-24 rounded shadow-lg" />
           <div>
             <p className="truncate text-3xl font-bold">{album.name}</p>
-            <p className="mt-1 text-sm text-subdued">Album • {album.artist}</p>
+            <p className="mt-1 text-sm text-subdued">{t('search.typeAlbum')} • {album.artist}</p>
           </div>
           <span className="absolute right-5 bottom-5 hidden md:block">
             <PlayButton playing={albumPlaying} label={album.name} onClick={() => void playCollection(albumSource)} />
@@ -250,7 +262,7 @@ function TopResult({ results, song }: { results: SearchResults; song?: SubsonicS
         <SongCover song={song} size={200} className="size-24 rounded shadow-lg" />
         <div className="min-w-0">
           <p className="truncate text-3xl font-bold">{song.title}</p>
-          <p className="mt-1 text-sm text-subdued">Song • {song.artist}</p>
+          <p className="mt-1 text-sm text-subdued">{t('search.typeSong')} • {song.artist}</p>
         </div>
       </button>
     </section>

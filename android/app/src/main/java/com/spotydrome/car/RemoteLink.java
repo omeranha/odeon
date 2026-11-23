@@ -79,7 +79,7 @@ final class RemoteLink {
         }
         JSONObject body = new JSONObject();
         try {
-            body.put("name", deviceName).put("kind", "car").put("state", service.remoteState());
+            body.put("name", deviceName).put("kind", "android").put("state", service.remoteState());
         } catch (JSONException e) {
             return;
         }

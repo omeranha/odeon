@@ -4,7 +4,8 @@ import { DropdownMenu } from '../components/DropdownMenu'
 import { LoadingState, MessageState } from '../components/PageState'
 import { PlayButton } from '../components/PlayButton'
 import { showToast } from '../components/toastStore'
-import { formatTotalDuration, pluralize } from '../lib/format'
+import { useT } from '../i18n'
+import { formatTotalDuration } from '../lib/format'
 import { useDominantColor } from '../lib/hooks'
 import type { AlbumWithSongs } from '../lib/subsonic/types'
 import { AlbumCard, CoverArt, Shelf } from '../features/library/cards'
@@ -20,14 +21,16 @@ import { useAddToPlaylistStore } from '../features/playlists/addToPlaylistStore'
 const COVER_SIZE = 600
 
 export function AlbumPage() {
+  const t = useT()
   const { id = '' } = useParams()
   const { data: album, isPending, isError } = useAlbum(id)
   if (isPending) return <LoadingState />
-  if (isError) return <MessageState icon={<Disc3 className="size-12 text-subdued" />} title="Couldn't load this album" message="Check your connection and try again." />
+  if (isError) return <MessageState icon={<Disc3 className="size-12 text-subdued" />} title={t('album.loadFailedTitle')} message={t('album.loadFailedMessage')} />
   return <AlbumView key={album.id} album={album} />
 }
 
 function AlbumView({ album }: { album: AlbumWithSongs }) {
+  const t = useT()
   const navigate = useNavigate()
   const songs = album.song ?? []
   const color = useDominantColor(useCoverArtUrl(album.coverArt, COVER_SIZE))
@@ -40,7 +43,7 @@ function AlbumView({ album }: { album: AlbumWithSongs }) {
     <CollectionPage
       color={color}
       artwork={<CoverArt coverArtId={album.coverArt} size={COVER_SIZE} className="size-full" />}
-      label="Album"
+      label={t('album.label')}
       title={album.name}
       meta={
         <>
@@ -53,30 +56,30 @@ function AlbumView({ album }: { album: AlbumWithSongs }) {
           )}
           <MetaSeparator />
           <span>
-            {pluralize(songs.length, 'song')}, {formatTotalDuration(totalDuration)}
+            {t('common.songs', { count: songs.length })}, {formatTotalDuration(totalDuration)}
           </span>
         </>
       }
       actions={
         <>
-          <PlayButton playing={playback.playing} label={album.name} size="lg" onClick={playback.toggle} />
+          <PlayButton playing={playback.playing} label={album.name} size="lg" onClick={playback.toggle} disabled={!playback.playable} />
           <ShuffleToggle />
           <LikeButton kind="album" item={album} size="lg" />
           {songs.length > 0 && <DownloadButton type="album" id={album.id} name={album.name} coverArt={album.coverArt} songs={songs} snapshot={album} />}
           <DropdownMenu
-            label={`More options for ${album.name}`}
+            label={t('album.moreOptions', { name: album.name })}
             className="[&_svg]:size-7"
             items={[
-              songs.length > 0 && { label: 'Add to playlist', icon: ListPlus, onSelect: () => openAddToPlaylist(songs) },
+              songs.length > 0 && { label: t('album.addToPlaylist'), icon: ListPlus, onSelect: () => openAddToPlaylist(songs) },
               songs.length > 0 && {
-                label: 'Add to queue',
+                label: t('album.addToQueue'),
                 icon: ListEnd,
                 onSelect: () => {
                   usePlayerStore.getState().addToQueue(songs)
-                  showToast('Added to queue')
+                  showToast(t('album.addedToQueue'))
                 },
               },
-              album.artistId ? { label: 'Go to artist', icon: User, onSelect: () => navigate(`/artist/${album.artistId}`) } : null,
+              album.artistId ? { label: t('album.goToArtist'), icon: User, onSelect: () => navigate(`/artist/${album.artistId}`) } : null,
             ]}
           />
         </>
@@ -89,15 +92,16 @@ function AlbumView({ album }: { album: AlbumWithSongs }) {
 }
 
 function MoreByArtist({ artistId, currentAlbumId }: { artistId: string; currentAlbumId: string }) {
+  const t = useT()
   const { data: artist } = useArtist(artistId)
   const albums = (artist?.album ?? []).filter((album) => album.id !== currentAlbumId)
   if (!artist || albums.length === 0) return null
 
   return (
     <div className="mt-10">
-      <Shelf title={`More by ${artist.name}`}>
+      <Shelf title={t('album.moreBy', { name: artist.name })}>
         {albums.map((album) => (
-          <AlbumCard key={album.id} album={album} subtitle={album.year ? String(album.year) : 'Album'} />
+          <AlbumCard key={album.id} album={album} subtitle={album.year ? String(album.year) : t('album.label')} />
         ))}
       </Shelf>
     </div>

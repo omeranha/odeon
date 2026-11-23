@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { Heart } from 'lucide-react'
+import { useT } from '../../i18n'
 import type { StarKind } from '../../lib/subsonic/api'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { useIsStarred, useToggleSongLike, useToggleStar } from './stars'
@@ -9,10 +10,11 @@ const iconSizes = { sm: 'size-4', md: 'size-5', lg: 'size-7' }
 type LikeTarget = { kind: 'song'; item: SubsonicSong } | { kind: Exclude<StarKind, 'song'>; item: { id: string; starred?: string } }
 
 export function LikeButton({ size = 'md', className, ...target }: LikeTarget & { size?: keyof typeof iconSizes; className?: string }) {
+  const t = useT()
   const starred = useIsStarred(target.item)
   const toggleStar = useToggleStar()
   const toggleSongLike = useToggleSongLike()
-  const label = target.kind === 'song' ? (starred ? 'Remove from Liked Songs' : 'Save to Liked Songs') : starred ? 'Remove from Your Library' : 'Save to Your Library'
+  const label = target.kind === 'song' ? t(starred ? 'library.removeFromLikedSongs' : 'library.saveToLikedSongs') : t(starred ? 'library.removeFromLibrary' : 'library.saveToLibrary')
 
   return (
     <button

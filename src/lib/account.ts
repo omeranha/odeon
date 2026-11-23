@@ -1,4 +1,5 @@
 import { startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser'
+import { t } from '../i18n'
 import type { SubsonicCredentials } from './subsonic/client'
 
 export interface SignInResult {
@@ -73,11 +74,11 @@ async function call<T>(path: string, init: RequestInit = {}, credentials?: Subso
       headers: { 'Content-Type': 'application/json', ...(credentials ? { 'X-Subsonic-User': credentials.username, 'X-Subsonic-Token': credentials.token, 'X-Subsonic-Salt': credentials.salt } : {}) },
     })
   } catch {
-    throw new AccountError(0, 'Could not reach the server. Check your connection and try again.')
+    throw new AccountError(0, t('account.serverUnreachable'))
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string }
-    throw new AccountError(response.status, body.error ?? (response.status === 403 ? 'Access from this network is blocked.' : `The server returned an error (HTTP ${response.status}).`))
+    throw new AccountError(response.status, body.error ?? (response.status === 403 ? t('account.networkBlocked') : t('account.serverError', { status: response.status })))
   }
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }

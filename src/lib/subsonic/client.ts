@@ -1,3 +1,5 @@
+import { reportServerReachable } from '../connection'
+import { t } from '../../i18n'
 import type { SubsonicResponseBase } from './types'
 
 export interface SubsonicCredentials {
@@ -42,11 +44,23 @@ function withAuth(credentials: SubsonicCredentials, params: QueryParams): QueryP
   return { u: credentials.username, t: credentials.token, s: credentials.salt, v: API_VERSION, c: CLIENT_NAME, ...params }
 }
 
+// A proxy answers 502/503/504 when Navidrome is down, which is as unreachable as a request that never got a response.
+async function send(url: URL, init: RequestInit): Promise<Response> {
+  try {
+    const response = await fetch(url, init)
+    reportServerReachable(![502, 503, 504].includes(response.status))
+    return response
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'AbortError')) reportServerReachable(false)
+    throw error
+  }
+}
+
 async function parseResponse<T extends object>(endpoint: string, response: Response): Promise<T> {
-  if (!response.ok) throw new Error(`Subsonic request "${endpoint}" failed with HTTP ${response.status}`)
+  if (!response.ok) throw new Error(t('library.requestFailed', { endpoint, status: response.status }))
   const body = (await response.json()) as { 'subsonic-response': SubsonicResponseBase & T }
   const payload = body['subsonic-response']
-  if (payload.status !== 'ok') throw new SubsonicError(payload.error?.code ?? 0, payload.error?.message ?? 'Unknown Subsonic error')
+  if (payload.status !== 'ok') throw new SubsonicError(payload.error?.code ?? 0, payload.error?.message ?? t('library.unknownError'))
   return payload
 }
 
@@ -57,7 +71,7 @@ export function buildSubsonicUrl(endpoint: string, credentials: SubsonicCredenti
 }
 
 export async function subsonicRequest<T extends object>(endpoint: string, credentials: SubsonicCredentials, params: QueryParams = {}, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(buildSubsonicUrl(endpoint, credentials, { ...params, f: 'json' }), { signal })
+  const response = await send(buildSubsonicUrl(endpoint, credentials, { ...params, f: 'json' }), { signal })
   return parseResponse<T>(endpoint, response)
 }
 
@@ -65,6 +79,6 @@ export async function subsonicRequest<T extends object>(endpoint: string, creden
 export async function subsonicPost<T extends object = object>(endpoint: string, credentials: SubsonicCredentials, params: QueryParams = {}): Promise<T> {
   const body = new URLSearchParams()
   appendParams(body, withAuth(credentials, { ...params, f: 'json' }))
-  const response = await fetch(new URL(`/rest/${endpoint}`, window.location.origin), { method: 'POST', body })
+  const response = await send(new URL(`/rest/${endpoint}`, window.location.origin), { method: 'POST', body })
   return parseResponse<T>(endpoint, response)
 }

@@ -20,5 +20,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/sw.ts", "src/lib/offlineCaches.ts"]
+  "include": ["src/sw.ts", "src/swAudioCache.ts", "src/lib/offlineCaches.ts"]
 }

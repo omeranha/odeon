@@ -1,6 +1,8 @@
 import { useCallback } from 'react'
 import { showToast } from '../../components/toastStore'
+import { t } from '../../i18n'
 import type { SubsonicSong } from '../../lib/subsonic/types'
+import { useAnySongPlayable } from '../downloads/availability'
 import { useLibraryFetchers } from '../library/queries'
 import { primeAudio } from './audioEngine'
 import { isSameSource, usePlayerStore, type PlaySource } from './playerStore'
@@ -11,12 +13,13 @@ export function useIsSourcePlaying(source: Pick<PlaySource, 'type' | 'id'>): boo
 
 export function useCollectionPlayback(source: PlaySource, songs: SubsonicSong[] | undefined) {
   const playing = useIsSourcePlaying(source)
+  const playable = useAnySongPlayable(songs)
   const toggle = () => {
     const store = usePlayerStore.getState()
     if (isSameSource(store.source, source)) store.togglePlay()
     else if (songs?.length) store.playQueue(songs, null, source)
   }
-  return { playing, toggle }
+  return { playing, toggle, playable }
 }
 
 export function usePlayRemoteCollection() {
@@ -34,7 +37,7 @@ export function usePlayRemoteCollection() {
         const songs = source.type === 'album' ? (await fetchers.album(source.id)).song : (await fetchers.playlist(source.id)).entry
         if (songs?.length) usePlayerStore.getState().playQueue(songs, null, source)
       } catch {
-        showToast("Couldn't start playback. Try again.")
+        showToast(t('player.startFailed'))
       }
     },
     [fetchers],

@@ -1,5 +1,7 @@
 import clsx from 'clsx'
 import type { ReactNode } from 'react'
+import { LANGUAGES, type Language } from '../i18n/define'
+import { useLanguage, useLocale, useT } from '../i18n'
 import { StorageSettings } from '../features/downloads/StorageSettings'
 import { useGetMusicEnabled } from '../features/getMusic/hooks'
 import { ExplicitRefresh } from '../features/settings/ExplicitRefresh'
@@ -20,75 +22,90 @@ export function SettingsPage() {
   const deactivate = useProfileStore((state) => state.deactivate)
   const remove = useProfileStore((state) => state.remove)
   const getMusicEnabled = useGetMusicEnabled()
+  const t = useT()
+  const language = useLanguage()
+  const locale = useLocale()
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 md:px-8 md:py-8">
-      <h1 className="mb-8 text-3xl font-bold">Settings</h1>
+      <h1 className="mb-8 text-3xl font-bold">{t('settings.title')}</h1>
 
-      <Section title="Account">
+      <Section title={t('settings.account')}>
         <div className="flex items-center gap-4 py-2">
           <ProfileAvatar profile={profile} size="md" />
           <UsernameSettings />
 
         </div>
+        <SettingRow label={t('settings.language')} description={t('settings.languageDescription')}>
+          <select aria-label={t('settings.language')} value={language} onChange={(event) => updateSettings(profile.id, { language: event.target.value as Language })} className="rounded bg-highlight px-3 py-2 text-base outline-none focus:ring-2 focus:ring-white md:text-sm">
+            {LANGUAGES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
         <div className="flex flex-wrap gap-3 pt-2">
           <button type="button" onClick={deactivate} className="rounded-full border border-white/50 px-5 py-2 text-sm font-bold transition hover:scale-105 hover:border-white">
-            Switch profile
+            {t('settings.switchProfile')}
           </button>
           <button type="button" onClick={() => remove(profile.id)} className="rounded-full border border-white/50 px-5 py-2 text-sm font-bold transition hover:scale-105 hover:border-white">
-            Log out
+            {t('settings.logOut')}
           </button>
         </div>
       </Section>
 
-      <Section title="Sign-in and security">
+      <Section title={t('settings.security')}>
         <SecuritySettings />
       </Section>
 
       {profile.isAdmin && (
-        <Section title="Users">
+        <Section title={t('settings.users')}>
           <UserManagement />
         </Section>
       )}
 
       {profile.isAdmin && getMusicEnabled && (
-        <Section title="Explicit versions">
+        <Section title={t('settings.explicitVersions')}>
           <ExplicitRefresh />
         </Section>
       )}
 
       {profile.isAdmin && getMusicEnabled && (
-        <Section title="Better quality">
+        <Section title={t('settings.betterQuality')}>
           <QualityUpgrade />
         </Section>
       )}
 
       {profile.isAdmin && getMusicEnabled && (
-        <Section title="Storage and duplicates">
+        <Section title={t('settings.storageDuplicates')}>
           <StorageStats />
         </Section>
       )}
 
       {profile.isAdmin && getMusicEnabled && (
-        <Section title="Downloaded songs">
+        <Section title={t('settings.downloadedSongs')}>
           <LibraryCleanup />
         </Section>
       )}
 
-      <Section title="Playback">
-        <SettingRow label="Autoplay" description="When your music ends, keep playing similar songs.">
-          <Switch label="Autoplay" checked={profile.settings.autoplay !== false} onChange={(autoplay) => updateSettings(profile.id, { autoplay })} />
+      <Section title={t('settings.playback')}>
+        <SettingRow label={t('settings.autoplay')} description={t('settings.autoplayDescription')}>
+          <Switch label={t('settings.autoplay')} checked={profile.settings.autoplay !== false} onChange={(autoplay) => updateSettings(profile.id, { autoplay })} />
+        </SettingRow>
+        <SettingRow label={t('settings.showQuality')} description={t('settings.showQualityDescription')}>
+          <Switch label={t('settings.showQuality')} checked={profile.settings.showQuality !== false} onChange={(showQuality) => updateSettings(profile.id, { showQuality })} />
         </SettingRow>
         <EqualizerSettings />
       </Section>
 
-      <Section title="Storage">
+      <Section title={t('settings.storage')}>
         <StorageSettings />
         <PlaybackCacheSettings />
       </Section>
 
-      <Section title="About">
-        <p className="text-sm text-subdued">Odeon build {new Date(__APP_BUILD__).toLocaleString()}</p>
+      <Section title={t('settings.about')}>
+        <p className="text-sm text-subdued">{t('settings.build', { date: new Date(__APP_BUILD__).toLocaleString(locale) })}</p>
       </Section>
     </div>
   )

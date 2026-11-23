@@ -109,6 +109,15 @@ public final class PlayerService extends Service implements AudioManager.OnAudio
     private final Set<String> prefetched = new HashSet<>();
     private int recoveries;
     private String error;
+    private boolean waitingForConnection;
+    private final BroadcastReceiver connectionReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (waitingForConnection && online()) {
+                resumeAfterConnectionLoss();
+            }
+        }
+    };
     private Prefs prefs;
     private Api api;
     private StreamProxy proxy;
@@ -429,6 +438,7 @@ public final class PlayerService extends Service implements AudioManager.OnAudio
         }
         saveQueue();
         handler.removeCallbacksAndMessages(null);
+        stopWaitingForConnection();
         releasePlayer();
         proxy.stop();
         if (remote != null) {
@@ -499,6 +509,7 @@ public final class PlayerService extends Service implements AudioManager.OnAudio
     private void load(int startMs, boolean autoplay, boolean recovering) {
         if (!recovering) {
             recoveries = 0;
+            stopWaitingForConnection();
         }
         Media.Song song = song();
         releasePlayer();
@@ -737,6 +748,10 @@ public final class PlayerService extends Service implements AudioManager.OnAudio
 
     // Reloads the song where it stopped, with growing pauses, before giving up on it.
     private boolean recover(int position) {
+        if (!online() && !prefs.offlineOnly()) {
+            waitForConnection(position);
+            return true;
+        }
         if (recoveries >= MAX_RECOVERIES || !online()) {
             return false;
         }
@@ -747,6 +762,34 @@ public final class PlayerService extends Service implements AudioManager.OnAudio
         pendingSeekMs = position;
         handler.postDelayed(() -> load(position, true, true), 1500L * recoveries);
         return true;
+    }
+
+    // With no connection and no copy on the device, the song waits where it stopped. Failing it would also fail every song after it.
+    private void waitForConnection(int position) {
+        Log.w(TAG, "connection lost at " + position + " ms, waiting");
+        releasePlayer();
+        pendingSeekMs = position;
+        error = getString(R.string.waiting_for_connection);
+        if (!waitingForConnection) {
+            waitingForConnection = true;
+            registerReceiver(connectionReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+        }
+        notifyChanged();
+    }
+
+    private void stopWaitingForConnection() {
+        if (waitingForConnection) {
+            waitingForConnection = false;
+            unregisterReceiver(connectionReceiver);
+        }
+    }
+
+    private void resumeAfterConnectionLoss() {
+        int position = pendingSeekMs;
+        stopWaitingForConnection();
+        if (playing && song() != null) {
+            load(position, true, true);
+        }
     }
 
     private boolean onPlaybackError(int what, int extra) {
@@ -951,7 +994,7 @@ public final class PlayerService extends Service implements AudioManager.OnAudio
         }
     }
 
-    // ---- Saved queue, so the car picks up where it stopped.
+    // ---- Saved queue, so playback picks up where it stopped.
 
     private File queueFile() {
         return new File(getFilesDir(), "queue.json");

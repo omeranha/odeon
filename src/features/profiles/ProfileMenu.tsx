@@ -2,10 +2,12 @@ import clsx from 'clsx'
 import { History, LogOut, Settings, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { useT } from '../../i18n'
 import { ProfileAvatar } from './ProfileAvatar'
 import { useCurrentProfile, useProfileStore } from './profileStore'
 
 export function ProfileMenu({ align = 'right' }: { align?: 'left' | 'right' }) {
+  const t = useT()
   const profile = useCurrentProfile()
   const deactivate = useProfileStore((state) => state.deactivate)
   const remove = useProfileStore((state) => state.remove)
@@ -22,7 +24,7 @@ export function ProfileMenu({ align = 'right' }: { align?: 'left' | 'right' }) {
 
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" className="rounded-full bg-black/60 p-1 transition hover:scale-105">
+      <button type="button" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-label={t('profiles.accountMenu')} className="rounded-full bg-black/60 p-1 transition hover:scale-105">
         <ProfileAvatar profile={profile} />
       </button>
 
@@ -34,16 +36,16 @@ export function ProfileMenu({ align = 'right' }: { align?: 'left' | 'right' }) {
               <p className="truncate font-bold">{profile.username}</p>
             </div>
             <Link to="/settings" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-              <Settings className="size-4" /> Settings
+              <Settings className="size-4" /> {t('profiles.settings')}
             </Link>
             <Link to="/history" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-              <History className="size-4" /> History
+              <History className="size-4" /> {t('profiles.history')}
             </Link>
             <button type="button" role="menuitem" onClick={deactivate} className={itemClass}>
-              <Users className="size-4" /> Switch profile
+              <Users className="size-4" /> {t('profiles.switchProfile')}
             </button>
             <button type="button" role="menuitem" onClick={() => remove(profile.id)} className={clsx(itemClass, 'border-t border-white/10')}>
-              <LogOut className="size-4" /> Log out
+              <LogOut className="size-4" /> {t('profiles.logOut')}
             </button>
           </div>
         </>

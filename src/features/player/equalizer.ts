@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { MessageKey } from '../../i18n'
 import { getAudioElement } from './audioEngine'
 
 export const EQ_BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const
@@ -38,6 +39,20 @@ export const useEqualizerStore = create<EqualizerState>()(
 
 export function presetNameFor(gains: number[]): string {
   return Object.entries(EQ_PRESETS).find(([, preset]) => preset.every((value, index) => value === gains[index]))?.[0] ?? 'Custom'
+}
+
+const PRESET_LABEL_KEYS: Record<string, MessageKey> = {
+  Flat: 'player.eqFlat',
+  'Bass boost': 'player.eqBassBoost',
+  'Treble boost': 'player.eqTrebleBoost',
+  Vocal: 'player.eqVocal',
+  Rock: 'player.eqRock',
+  Electronic: 'player.eqElectronic',
+  Custom: 'player.eqCustom',
+}
+
+export function presetLabelKey(name: string): MessageKey {
+  return PRESET_LABEL_KEYS[name] ?? 'player.eqCustom'
 }
 
 interface Graph {

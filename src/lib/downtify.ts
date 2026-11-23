@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { SubsonicCredentials } from './subsonic/client'
 import type { SubsonicSong } from './subsonic/types'
 
@@ -47,7 +48,7 @@ async function call<T>(credentials: SubsonicCredentials, path: string, init: Req
   })
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string }
-    throw new DowntifyApiError(response.status, body.error ?? `Request failed with HTTP ${response.status}`)
+    throw new DowntifyApiError(response.status, body.error ?? t('getMusic.requestFailed', { status: response.status }))
   }
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }
@@ -231,7 +232,7 @@ export async function fetchLyricsFromServer(credentials: SubsonicCredentials, qu
   if (query.album) params.set('album', query.album)
   if (query.duration) params.set('duration', String(Math.round(query.duration)))
   const response = await fetch(`/api/lyrics?${params}`, { signal, headers: { 'X-Subsonic-User': credentials.username, 'X-Subsonic-Token': credentials.token, 'X-Subsonic-Salt': credentials.salt } })
-  if (!response.ok) throw new Error(`Lyrics request failed with HTTP ${response.status}`)
+  if (!response.ok) throw new Error(t('getMusic.lyricsRequestFailed', { status: response.status }))
   return (await response.json()) as Lyrics
 }
 

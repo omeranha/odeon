@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { DropdownMenu } from '../../components/DropdownMenu'
 import { QualityBadge } from '../../components/QualityBadge'
+import { useT, type MessageKey } from '../../i18n'
 import { useDominantColor } from '../../lib/hooks'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { SongCover } from '../library/cards'
@@ -17,14 +18,14 @@ import { useTransport } from './transport'
 
 const COVER_SIZE = 600
 
-const sourceLabels: Record<PlaySourceType, string> = {
-  album: 'Playing from album',
-  playlist: 'Playing from playlist',
-  artist: 'Playing from artist',
-  liked: 'Playing from your library',
-  search: 'Playing from search',
-  history: 'Playing from your history',
-}
+const sourceLabelKeys = {
+  album: 'player.playingFromAlbum',
+  playlist: 'player.playingFromPlaylist',
+  artist: 'player.playingFromArtist',
+  liked: 'player.playingFromLiked',
+  search: 'player.playingFromSearch',
+  history: 'player.playingFromHistory',
+} as const satisfies Record<PlaySourceType, MessageKey>
 
 export function FullScreenPlayer() {
   const open = usePlayerStore((state) => state.fullScreenOpen)
@@ -34,6 +35,7 @@ export function FullScreenPlayer() {
 }
 
 function FullScreenView({ song, remoteName }: { song: SubsonicSong; remoteName: string | null }) {
+  const t = useT()
   const source = usePlayerStore((state) => state.source)
   const { setFullScreenOpen, setQueueOpen, setLyricsOpen } = usePlayerStore.getState()
   const color = useDominantColor(useCoverArtUrl(song.coverArt, COVER_SIZE))
@@ -48,14 +50,14 @@ function FullScreenView({ song, remoteName }: { song: SubsonicSong; remoteName: 
   return (
     <div className="fixed inset-0 z-50 flex flex-col px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:hidden" style={{ backgroundImage: `linear-gradient(rgb(${color ?? '83 83 83'}), #121212 85%)` }}>
       <header className="flex items-center justify-between gap-4">
-        <button type="button" aria-label="Close player" onClick={() => setFullScreenOpen(false)} className="-ml-1 p-1">
+        <button type="button" aria-label={t('player.closePlayer')} onClick={() => setFullScreenOpen(false)} className="-ml-1 p-1">
           <ChevronDown className="size-7" />
         </button>
         <div className="min-w-0 text-center">
-          <p className="text-[11px] tracking-widest text-white/70 uppercase">{source ? sourceLabels[source.type] : 'Now playing'}</p>
+          <p className="text-[11px] tracking-widest text-white/70 uppercase">{source ? t(sourceLabelKeys[source.type]) : t('player.nowPlaying')}</p>
           <p className="truncate text-sm font-bold">{source?.name}</p>
         </div>
-        <DropdownMenu label="More options" items={menuItems} header={<SongMenuHeader song={song} />} className="p-1 text-white" />
+        <DropdownMenu label={t('player.moreOptions')} items={menuItems} header={<SongMenuHeader song={song} />} className="p-1 text-white" />
       </header>
 
       <div className="flex min-h-0 flex-1 items-center justify-center py-8">
@@ -88,10 +90,10 @@ function FullScreenView({ song, remoteName }: { song: SubsonicSong; remoteName: 
       </div>
       <div className="mt-6 flex items-center justify-end gap-6">
         <RemoteDevicesButton className="[&_svg]:size-5" />
-        <button type="button" aria-label="Open lyrics" onClick={() => setLyricsOpen(true)} className="text-white/80 hover:text-white">
+        <button type="button" aria-label={t('player.openLyrics')} onClick={() => setLyricsOpen(true)} className="text-white/80 hover:text-white">
           <MicVocal className="size-5" />
         </button>
-        <button type="button" aria-label="Open queue" onClick={() => setQueueOpen(true)} className="text-white/80 hover:text-white">
+        <button type="button" aria-label={t('player.openQueue')} onClick={() => setQueueOpen(true)} className="text-white/80 hover:text-white">
           <ListMusic className="size-5" />
         </button>
       </div>

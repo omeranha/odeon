@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { LoadingState, MessageState } from '../../components/PageState'
 import { ExplicitBadge } from '../../components/ExplicitBadge'
+import { useT, type MessageKey } from '../../i18n'
 import { catalogTrackToSong, type CatalogTrack, type DownloadJob, type ResolvedLink } from '../../lib/downtify'
-import { formatTime, pluralize } from '../../lib/format'
+import { formatTime } from '../../lib/format'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { ProgressRing } from '../downloads/DownloadButton'
 import { CoverArt } from '../library/cards'
@@ -25,19 +26,20 @@ function usePlayCatalog() {
 }
 
 export function CatalogResults({ query }: { query: string }) {
+  const t = useT()
   const result = useCatalogSearch(query)
   const jobs = useJobsById()
 
-  if (!result.link && query.trim().length < 2) return <MessageState title="Keep typing" message="Type at least 2 characters, or paste a Spotify or YouTube Music link." />
+  if (!result.link && query.trim().length < 2) return <MessageState title={t('getMusic.keepTyping')} message={t('getMusic.keepTypingMessage')} />
   if (result.isPending) return <LoadingState />
-  if (result.isError) return <MessageState title={result.link ? "Couldn't open that link" : 'Search failed'} message={result.error instanceof Error ? result.error.message : 'Try again in a moment.'} />
+  if (result.isError) return <MessageState title={result.link ? t('getMusic.linkFailed') : t('getMusic.searchFailed')} message={result.error instanceof Error ? result.error.message : t('getMusic.tryAgainSoon')} />
 
   return (
     <div className="px-2 md:px-4">
       <div className="mb-3 flex items-center justify-between gap-3 px-2">
-        <p className="text-sm text-subdued">{result.link ? 'From the link you pasted' : 'From YouTube Music. Double-click to play, or add songs to your library.'}</p>
+        <p className="text-sm text-subdued">{result.link ? t('getMusic.fromLink') : t('getMusic.fromYoutube')}</p>
         <Link to="/get-music" className="shrink-0 text-sm font-bold text-subdued hover:text-white hover:underline">
-          View downloads
+          {t('getMusic.viewDownloads')}
         </Link>
       </div>
       {result.link ? <LinkResult link={result.data} url={query.trim()} jobs={jobs} /> : <TrackRows tracks={result.data} jobs={jobs} sourceName="YouTube Music" />}
@@ -61,7 +63,10 @@ export function AddSongButton({ song }: { song: SubsonicSong }) {
   return <JobButton job={job} busy={requesting} title={song.title} iconClassName="size-5" onRequest={() => void handleRequest()} />
 }
 
+const kindLabels: Record<string, MessageKey> = { playlist: 'getMusic.kindPlaylist', album: 'getMusic.kindAlbum', track: 'getMusic.kindTrack', artist: 'getMusic.kindArtist' }
+
 function LinkResult({ link, url, jobs }: { link: ResolvedLink; url: string; jobs: Map<string, DownloadJob> }) {
+  const t = useT()
   const request = useRequestDownload()
   const startImport = useStartImport()
   const [requesting, setRequesting] = useState(false)
@@ -80,27 +85,27 @@ function LinkResult({ link, url, jobs }: { link: ResolvedLink; url: string; jobs
     setRequesting(false)
   }
 
-  if (link.tracks.length === 0) return <MessageState title="Nothing to download" message="This link has no songs Downtify can get. Artist links aren't supported yet; open one of their albums instead." />
+  if (link.tracks.length === 0) return <MessageState title={t('getMusic.nothingToDownload')} message={t('getMusic.nothingToDownloadMessage')} />
 
   return (
     <>
       <div className="mb-4 flex items-center gap-4 rounded-lg bg-white/5 p-4">
         <CoverArt src={link.coverUrl} size={300} className="size-20 rounded md:size-24" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold tracking-wide text-subdued uppercase">{link.kind}</p>
+          <p className="text-xs font-bold tracking-wide text-subdued uppercase">{kindLabels[link.kind] ? t(kindLabels[link.kind]) : link.kind}</p>
           <p className="truncate text-xl font-bold md:text-2xl">{link.name}</p>
-          <p className="truncate text-sm text-subdued">{[link.subtitle, link.year, pluralize(link.tracks.length, 'song')].filter(Boolean).join(' • ')}</p>
+          <p className="truncate text-sm text-subdued">{[link.subtitle, link.year, t('common.songs', { count: link.tracks.length })].filter(Boolean).join(' • ')}</p>
         </div>
         <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
           {canImport && (
-            <button type="button" disabled={requesting} onClick={() => void importAsPlaylist()} title="Create a playlist in your library and add every song, downloading the ones you don't have" className="flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-bold text-black transition hover:scale-105 hover:bg-accent-hover disabled:pointer-events-none disabled:opacity-50">
+            <button type="button" disabled={requesting} onClick={() => void importAsPlaylist()} title={t('getMusic.importTitle')} className="flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-bold text-black transition hover:scale-105 hover:bg-accent-hover disabled:pointer-events-none disabled:opacity-50">
               <ListPlus className="size-4" />
-              <span className="hidden sm:inline">Import as playlist</span>
+              <span className="hidden sm:inline">{t('getMusic.importAsPlaylist')}</span>
             </button>
           )}
           <button type="button" disabled={requesting || pending.length === 0} onClick={() => void requestAll()} className="flex items-center gap-2 rounded-full border border-white/50 px-4 py-2 text-sm font-bold transition hover:scale-105 hover:border-white disabled:pointer-events-none disabled:opacity-50">
             <CircleArrowDown className="size-4" />
-            <span className="hidden sm:inline">{pending.length === 0 ? 'Requested' : 'Get all'}</span>
+            <span className="hidden sm:inline">{pending.length === 0 ? t('getMusic.requested') : t('getMusic.getAll')}</span>
           </button>
         </div>
       </div>
@@ -110,8 +115,9 @@ function LinkResult({ link, url, jobs }: { link: ResolvedLink; url: string; jobs
 }
 
 function TrackRows({ tracks, jobs, sourceName, numbered = false }: { tracks: CatalogTrack[]; jobs: Map<string, DownloadJob>; sourceName: string; numbered?: boolean }) {
+  const t = useT()
   const play = usePlayCatalog()
-  if (tracks.length === 0) return <MessageState title="No results" message="Try the artist and song name, or paste a link." />
+  if (tracks.length === 0) return <MessageState title={t('getMusic.noResults')} message={t('getMusic.noResultsMessage')} />
   return (
     <ul>
       {tracks.map((track, index) => (
@@ -122,6 +128,7 @@ function TrackRows({ tracks, jobs, sourceName, numbered = false }: { tracks: Cat
 }
 
 function TrackRow({ track, job, number, onPlay }: { track: CatalogTrack; job?: DownloadJob; number?: number; onPlay: () => void }) {
+  const t = useT()
   const request = useRequestDownload()
   const [requesting, setRequesting] = useState(false)
   const active = usePlayerStore((state) => state.queue[state.currentIndex]?.external?.catalogId === track.id)
@@ -150,14 +157,14 @@ function TrackRow({ track, job, number, onPlay }: { track: CatalogTrack; job?: D
       {number !== undefined ? (
         <span className="hidden w-6 justify-end text-sm text-subdued tabular-nums md:flex">
           <span className={clsx('group-hover:hidden', active && 'text-accent')}>{playing ? <AudioLines className="size-4" /> : number}</span>
-          <button type="button" aria-label={playing ? 'Pause' : `Play ${track.title}`} onClick={handlePlayButton} className="hidden text-white group-hover:block">
+          <button type="button" aria-label={playing ? t('getMusic.pause') : t('getMusic.play', { title: track.title })} onClick={handlePlayButton} className="hidden text-white group-hover:block">
             {playIcon}
           </button>
         </span>
       ) : (
         <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded bg-highlight text-subdued">
           <CoverArt src={track.coverUrl} size={80} className="size-full" />
-          <button type="button" aria-label={playing ? 'Pause' : `Play ${track.title}`} onClick={handlePlayButton} className={clsx('absolute inset-0 hidden place-items-center bg-black/50 text-white md:grid', !playing && 'md:opacity-0 md:group-hover:opacity-100')}>
+          <button type="button" aria-label={playing ? t('getMusic.pause') : t('getMusic.play', { title: track.title })} onClick={handlePlayButton} className={clsx('absolute inset-0 hidden place-items-center bg-black/50 text-white md:grid', !playing && 'md:opacity-0 md:group-hover:opacity-100')}>
             {playIcon}
           </button>
         </span>
@@ -176,14 +183,15 @@ function TrackRow({ track, job, number, onPlay }: { track: CatalogTrack; job?: D
 }
 
 function JobButton({ job, busy, title, iconClassName = 'size-6', onRequest }: { job?: DownloadJob; busy: boolean; title: string; iconClassName?: string; onRequest: () => void }) {
+  const t = useT()
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation()
-  if (job?.status === 'done') return <Check className={clsx(iconClassName, 'shrink-0 text-accent')} aria-label="In your library" />
+  if (job?.status === 'done') return <Check className={clsx(iconClassName, 'shrink-0 text-accent')} aria-label={t('getMusic.inLibrary')} />
   if (job?.status === 'queued' || job?.status === 'downloading') return <ProgressRing progress={job.progress / 100} className={clsx(iconClassName, 'shrink-0 text-accent')} />
   return (
     <button
       type="button"
-      aria-label={job?.status === 'error' ? `Retry adding ${title}` : `Add ${title} to your library`}
-      title={job?.status === 'error' ? 'Retry' : 'Add to your library'}
+      aria-label={job?.status === 'error' ? t('getMusic.retryAdding', { title }) : t('getMusic.addToLibraryLabel', { title })}
+      title={job?.status === 'error' ? t('getMusic.retry') : t('getMusic.addToLibrary')}
       disabled={busy}
       onClick={(event) => {
         stop(event)

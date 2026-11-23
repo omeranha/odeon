@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { QualityBadge } from '../../components/QualityBadge'
 import { ListMusic, MicVocal } from 'lucide-react'
 import { Link } from 'react-router'
+import { useT } from '../../i18n'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { SongCover } from '../library/cards'
 import { LikeButton } from '../library/LikeButton'
@@ -11,6 +12,7 @@ import { usePlayerStore } from './playerStore'
 import { useTransport } from './transport'
 
 export function PlayerBar() {
+  const t = useT()
   const { song, remoteName } = useTransport()
   const queueOpen = usePlayerStore((state) => state.queueOpen)
   const setQueueOpen = usePlayerStore((state) => state.setQueueOpen)
@@ -28,10 +30,10 @@ export function PlayerBar() {
       </div>
       <div className="flex items-center justify-end gap-3">
         <RemoteDevicesButton />
-        <button type="button" aria-label="Lyrics" aria-pressed={lyricsOpen} onClick={() => setLyricsOpen(!lyricsOpen)} className={clsx('transition hover:scale-105', lyricsOpen ? 'text-accent' : 'text-subdued hover:text-white')}>
+        <button type="button" aria-label={t('player.lyrics')} aria-pressed={lyricsOpen} onClick={() => setLyricsOpen(!lyricsOpen)} className={clsx('transition hover:scale-105', lyricsOpen ? 'text-accent' : 'text-subdued hover:text-white')}>
           <MicVocal className="size-4" />
         </button>
-        <button type="button" aria-label="Queue" aria-pressed={queueOpen} onClick={() => setQueueOpen(!queueOpen)} className={clsx('transition hover:scale-105', queueOpen ? 'text-accent' : 'text-subdued hover:text-white')}>
+        <button type="button" aria-label={t('player.queue')} aria-pressed={queueOpen} onClick={() => setQueueOpen(!queueOpen)} className={clsx('transition hover:scale-105', queueOpen ? 'text-accent' : 'text-subdued hover:text-white')}>
           <ListMusic className="size-4" />
         </button>
         <VolumeControl />

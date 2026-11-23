@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Odeon</string>
+    <string name="device_name">Dispositivo Android</string>
+
+    <string name="tab_home">Início</string>
+    <string name="tab_search">Buscar</string>
+    <string name="tab_library">Biblioteca</string>
+    <string name="tab_downloads">Baixadas</string>
+    <string name="tab_settings">Configurações</string>
+
+    <string name="offline_banner">Offline: mostrando as músicas baixadas</string>
+    <string name="loading">Carregando…</string>
+    <string name="load_failed">Não foi possível carregar: %1$s</string>
+    <string name="needs_connection">Isso precisa de conexão com a internet.</string>
+    <string name="nothing_here">Nada por aqui ainda.</string>
+    <string name="nothing_downloaded">Nada foi baixado ainda. Conecte-se ao Wi-Fi e use Baixar em uma playlist ou álbum.</string>
+    <string name="nothing_downloaded_here">Nada deste tipo foi baixado.</string>
+    <string name="nothing_downloaded_to_play">Nenhuma destas músicas foi baixada e não há conexão.</string>
+    <string name="not_downloaded_offline">Não baixado. Conecte-se à internet para abrir.</string>
+    <string name="waiting_for_connection">Sem conexão. A reprodução continua quando ela voltar.</string>
+    <string name="could_not_play">Não foi possível tocar \"%1$s\"</string>
+
+    <string name="shelf_playlists">Suas playlists</string>
+    <string name="shelf_recent">Tocadas recentemente</string>
+    <string name="shelf_new">Adicionadas recentemente</string>
+    <string name="shelf_frequent">Mais tocadas</string>
+    <string name="shelf_downloaded">Baixadas</string>
+
+    <string name="search_hint">Músicas, álbuns ou artistas</string>
+    <string name="from_youtube">Do YouTube Music, fora da sua biblioteca</string>
+    <string name="from_youtube_loading">Buscando no YouTube Music…</string>
+    <string name="adding_to_library">Adicionando \"%1$s\" à sua biblioteca…</string>
+    <string name="added_to_library">\"%1$s\" está sendo baixada para a sua biblioteca</string>
+    <string name="add_failed">Não foi possível adicionar: %1$s</string>
+    <string name="no_results">Nada encontrado para \"%1$s\".</string>
+    <string name="no_offline_results">Nenhuma música baixada corresponde.</string>
+    <string name="playlists">Playlists</string>
+    <string name="albums">Álbuns</string>
+    <string name="artists">Artistas</string>
+
+    <string name="play">Tocar</string>
+    <string name="shuffle">Aleatório</string>
+    <string name="download">Baixar</string>
+    <string name="remove_download">Remover download</string>
+    <string name="download_started">Baixando %1$s</string>
+    <string name="download_removed">%1$s removido dos downloads</string>
+    <string name="downloaded_count">%1$d de %2$d músicas baixadas</string>
+    <string name="downloaded_all">Baixado</string>
+    <string name="songs_count">%1$d músicas</string>
+    <string name="queue">A seguir</string>
+
+    <string name="downloads_empty">Nada baixado ainda.</string>
+    <string name="downloads_summary">%1$d músicas, %2$s, em %3$s</string>
+    <string name="shuffle_downloads">Aleatório nas baixadas</string>
+    <string name="update_all">Atualizar tudo</string>
+    <string name="cancel">Cancelar</string>
+    <string name="downloads_starting">Preparando downloads…</string>
+    <string name="downloads_cancelled">Downloads cancelados</string>
+    <string name="downloading_progress">%1$s: música %2$d de %3$d</string>
+    <string name="download_done">%1$s foi baixado</string>
+    <string name="download_partial">%1$s: %2$d músicas falharam, tente Atualizar tudo mais tarde</string>
+    <string name="download_failed">Não foi possível baixar %1$s: %2$s</string>
+
+    <string name="signed_in_as">Conectado como %1$s</string>
+    <string name="sign_out">Sair</string>
+    <string name="sign_out_detail">Os downloads ficam neste dispositivo. Conecte-o de novo pelo Odeon no seu celular para entrar outra vez.</string>
+    <string name="section_playback">Reprodução</string>
+    <string name="stream_quality">Qualidade do streaming</string>
+    <string name="stream_quality_detail">Menor qualidade usa menos dados do hotspot. 128 kbps equivale a cerca de 60 MB por hora.</string>
+    <string name="download_quality">Qualidade dos downloads</string>
+    <string name="download_quality_detail">Usada nos novos downloads.</string>
+    <string name="offline_only">Somente offline</string>
+    <string name="offline_only_detail">Toca apenas as músicas baixadas e nunca usa dados móveis.</string>
+    <string name="section_device">Dispositivo</string>
+    <string name="flip_screen">Tela de cabeça para baixo</string>
+    <string name="flip_screen_detail">Para uma tela montada de cabeça para baixo, como a opção de mesmo nome do DLdash.</string>
+    <string name="pause_on_power_loss">Pausar quando a energia for cortada</string>
+    <string name="pause_on_power_loss_detail">Pausa quando a energia externa é cortada.</string>
+    <string name="resume_on_power">Retomar quando a energia voltar</string>
+    <string name="resume_on_power_detail">Continua de onde parou quando a energia volta.</string>
+    <string name="section_storage">Armazenamento</string>
+    <string name="use_sd_card">Salvar downloads no cartão SD</string>
+    <string name="use_sd_card_detail">Vale para os novos downloads.</string>
+    <string name="cover_cache">Imagens de capa</string>
+    <string name="cover_cache_detail">Capas salvas para as páginas carregarem offline.</string>
+    <string name="clear">Limpar</string>
+    <string name="cover_cache_cleared">%1$d imagens de capa removidas</string>
+    <string name="version">Odeon %1$s</string>
+
+    <string name="sign_in_title">Entrar no Odeon</string>
+    <string name="sign_in_steps">No seu celular, abra %1$s, vá em Configurações → Login e segurança → Vincular um dispositivo e digite este código:</string>
+    <string name="getting_code">Gerando um código…</string>
+    <string name="waiting_for_approval">Aguardando aprovação. O código muda após 10 minutos.</string>
+    <string name="sign_in_failed">Não foi possível acessar o servidor: %1$s. Tentando de novo…</string>
+    <string name="new_code">Novo código</string>
+</resources>

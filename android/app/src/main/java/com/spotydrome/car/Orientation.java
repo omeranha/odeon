@@ -6,7 +6,7 @@ import android.content.pm.ActivityInfo;
 import android.provider.Settings;
 import android.view.Surface;
 
-// The tablet is mounted upside down in the car. DLdash flips its own screen and pins the system rotation for other
+// The screen can be mounted upside down. DLdash flips its own screen and pins the system rotation for other
 // apps; that pin can get reset, so this app keeps its own setting, defaulting to whatever the pin says.
 final class Orientation {
 

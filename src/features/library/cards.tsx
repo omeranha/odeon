@@ -4,7 +4,9 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { PlayButton } from '../../components/PlayButton'
+import { useT } from '../../i18n'
 import type { SubsonicAlbum, SubsonicArtist, SubsonicPlaylist, SubsonicSong } from '../../lib/subsonic/types'
+import { useAlbumPlayable, usePlaylistPlayable } from '../downloads/availability'
 import { useIsSourcePlaying, usePlayRemoteCollection } from '../player/playback'
 import { useCoverArtUrl } from './queries'
 
@@ -34,19 +36,32 @@ export function LikedSongsArtwork({ className }: { className?: string }) {
   )
 }
 
-function CardShell({ to, fluid, artwork, title, subtitle, playButton }: { to: string; fluid?: boolean; artwork: ReactNode; title: string; subtitle?: string; playButton?: ReactNode }) {
-  return (
-    <Link to={to} className={clsx('group block rounded-md p-2 transition-colors hover:bg-highlight md:p-3', fluid ? 'w-full' : 'w-36 shrink-0 md:w-44')}>
+function CardShell({ to, fluid, artwork, title, subtitle, playButton, disabled = false }: { to: string; fluid?: boolean; artwork: ReactNode; title: string; subtitle?: string; playButton?: ReactNode; disabled?: boolean }) {
+  const t = useT()
+  const className = clsx('group block rounded-md p-2 transition-colors md:p-3', fluid ? 'w-full' : 'w-36 shrink-0 md:w-44')
+  const content = (
+    <>
       <div className="relative mb-2">
         {artwork}
-        {playButton}
+        {!disabled && playButton}
       </div>
       <p className="truncate text-sm font-semibold md:text-base">{title}</p>
-      {subtitle && <p className="line-clamp-2 text-sm text-subdued">{subtitle}</p>}
+      {(disabled || subtitle) && <p className="line-clamp-2 text-sm text-subdued">{disabled ? t('common.unavailableOffline') : subtitle}</p>}
+    </>
+  )
+  if (disabled) {
+    return (
+      <div aria-disabled="true" className={clsx(className, 'cursor-not-allowed opacity-50')}>
+        {content}
+      </div>
+    )
+  }
+  return (
+    <Link to={to} className={clsx(className, 'hover:bg-highlight')}>
+      {content}
     </Link>
   )
 }
-
 function CardPlayButton({ playing, label, onClick }: { playing: boolean; label: string; onClick: () => void }) {
   return (
     <span className={clsx('absolute right-2 bottom-2 hidden transition md:block', playing ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100')}>
@@ -59,8 +74,10 @@ export function AlbumCard({ album, fluid, subtitle }: { album: SubsonicAlbum; fl
   const source = { type: 'album' as const, id: album.id, name: album.name }
   const playing = useIsSourcePlaying(source)
   const playCollection = usePlayRemoteCollection()
+  const playable = useAlbumPlayable(album.id)
   return (
     <CardShell
+      disabled={!playable}
       to={`/album/${album.id}`}
       fluid={fluid}
       artwork={<CoverArt coverArtId={album.coverArt} size={300} className="aspect-square w-full rounded-md shadow-lg shadow-black/50" />}
@@ -72,23 +89,27 @@ export function AlbumCard({ album, fluid, subtitle }: { album: SubsonicAlbum; fl
 }
 
 export function PlaylistCard({ playlist, fluid }: { playlist: SubsonicPlaylist; fluid?: boolean }) {
+  const t = useT()
   const source = { type: 'playlist' as const, id: playlist.id, name: playlist.name }
   const playing = useIsSourcePlaying(source)
   const playCollection = usePlayRemoteCollection()
+  const playable = usePlaylistPlayable(playlist)
   return (
     <CardShell
+      disabled={!playable}
       to={`/playlist/${playlist.id}`}
       fluid={fluid}
       artwork={<CoverArt coverArtId={playlist.coverArt} size={300} kind="playlist" className="aspect-square w-full rounded-md shadow-lg shadow-black/50" />}
       title={playlist.name}
-      subtitle={playlist.owner ? `By ${playlist.owner}` : undefined}
+      subtitle={playlist.owner ? t('library.byOwner', { owner: playlist.owner }) : undefined}
       playButton={playlist.songCount > 0 && <CardPlayButton playing={playing} label={playlist.name} onClick={() => void playCollection(source)} />}
     />
   )
 }
 
 export function ArtistCard({ artist, fluid }: { artist: SubsonicArtist; fluid?: boolean }) {
-  return <CardShell to={`/artist/${artist.id}`} fluid={fluid} artwork={<CoverArt coverArtId={artist.coverArt ?? artist.id} size={300} kind="artist" className="aspect-square w-full rounded-full shadow-lg shadow-black/50" />} title={artist.name} subtitle="Artist" />
+  const t = useT()
+  return <CardShell to={`/artist/${artist.id}`} fluid={fluid} artwork={<CoverArt coverArtId={artist.coverArt ?? artist.id} size={300} kind="artist" className="aspect-square w-full rounded-full shadow-lg shadow-black/50" />} title={artist.name} subtitle={t('library.typeArtist')} />
 }
 
 export function CardSkeleton() {

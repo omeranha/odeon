@@ -3,11 +3,14 @@ import { KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Logo } from '../../components/Logo'
+import { useLocale, useT } from '../../i18n'
 import { AccountError, deviceName, inviteApi, isPasskeyCancel, profileLoginOf } from '../../lib/account'
 import { primaryButton } from './LoginPage'
 import { useProfileStore } from './profileStore'
 
 export function InvitePage() {
+  const t = useT()
+  const locale = useLocale()
   const token = useParams().token ?? ''
   const navigate = useNavigate()
   const saveAndActivate = useProfileStore((state) => state.saveAndActivate)
@@ -22,7 +25,7 @@ export function InvitePage() {
       saveAndActivate(profileLoginOf(await inviteApi.accept(token, deviceName())))
       navigate('/', { replace: true })
     } catch (err) {
-      if (!isPasskeyCancel(err)) setError(err instanceof AccountError ? err.message : "The passkey couldn't be created. Try again.")
+      if (!isPasskeyCancel(err)) setError(err instanceof AccountError ? err.message : t('profiles.passkeyCreateFailed'))
     } finally {
       setBusy(false)
     }
@@ -33,24 +36,25 @@ export function InvitePage() {
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 py-10 text-center">
         <Logo className="mx-auto text-2xl" />
 
-        {invite.isPending && <p className="text-subdued">Checking your invite…</p>}
+        {invite.isPending && <p className="text-subdued">{t('profiles.checkingInvite')}</p>}
 
         {invite.isError && (
           <>
-            <h1 className="text-3xl font-bold">Invite not valid</h1>
-            <p className="text-subdued">{invite.error instanceof AccountError ? invite.error.message : "The server couldn't be reached. Try again."}</p>
+            <h1 className="text-3xl font-bold">{t('profiles.inviteNotValid')}</h1>
+            <p className="text-subdued">{invite.error instanceof AccountError ? invite.error.message : t('profiles.serverUnreachable')}</p>
             <Link to="/login" className="text-sm font-bold hover:underline">
-              Go to sign in
+              {t('profiles.goToSignIn')}
             </Link>
           </>
         )}
 
         {invite.data && (
           <>
-            <h1 className="text-3xl font-bold">Welcome, {invite.data.username}</h1>
+            <h1 className="text-3xl font-bold">{t('profiles.welcome', { username: invite.data.username })}</h1>
             <p className="text-subdued">
-              {invite.data.existingAccount ? 'Create a passkey on this device to sign in as ' : "You've been invited to Odeon as "}
-              <span className="font-bold text-white">{invite.data.username}</span>. Your passkey uses this device's fingerprint, face or PIN, so there's no password to remember.
+              {invite.data.existingAccount ? t('profiles.createPasskeyPrefix') : t('profiles.invitedPrefix')}
+              <span className="font-bold text-white">{invite.data.username}</span>
+              {t('profiles.inviteSuffix')}
             </p>
             {error && (
               <p role="alert" className="rounded-md bg-danger/15 px-4 py-3 text-left text-sm text-danger">
@@ -58,9 +62,9 @@ export function InvitePage() {
               </p>
             )}
             <button type="button" disabled={busy} onClick={() => void accept()} className={primaryButton}>
-              <KeyRound className="size-5" /> {busy ? 'Waiting for your passkey…' : 'Create passkey'}
+              <KeyRound className="size-5" /> {busy ? t('profiles.waitingForPasskey') : t('profiles.createPasskey')}
             </button>
-            <p className="text-xs text-subdued">This link works once and expires on {new Date(invite.data.expiresAt).toLocaleString()}.</p>
+            <p className="text-xs text-subdued">{t('profiles.inviteExpiry', { date: new Date(invite.data.expiresAt).toLocaleString(locale) })}</p>
           </>
         )}
       </main>

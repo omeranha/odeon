@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import { t } from '../../i18n'
 import { fromRemoteSong, remoteApi, toRemoteSong, type RemoteCommand, type RemoteDevice, type ReportedState } from '../../lib/remote'
 import type { SubsonicCredentials } from '../../lib/subsonic/client'
 import { useCredentials } from '../library/queries'
@@ -29,9 +30,9 @@ function tabDeviceId(): string {
 
 function deviceName(): string {
   const agent = navigator.userAgent
-  const browser = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : 'Browser'
+  const browser = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : t('remote.browser')
   const system = /iPhone/.test(agent) ? 'iPhone' : /iPad/.test(agent) ? 'iPad' : /Android/.test(agent) ? 'Android' : /Mac/.test(agent) ? 'Mac' : /Windows/.test(agent) ? 'Windows' : /Linux/.test(agent) ? 'Linux' : ''
-  return system ? `${browser} on ${system}` : browser
+  return system ? t('remote.browserOn', { browser, system }) : browser
 }
 
 interface SessionState {

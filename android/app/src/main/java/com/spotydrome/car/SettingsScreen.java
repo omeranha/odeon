@@ -52,7 +52,7 @@ final class SettingsScreen extends Screen {
             activity.updateOfflineBanner(false);
         });
 
-        section(column, R.string.section_car);
+        section(column, R.string.section_device);
         toggleRow(column, activity.getString(R.string.flip_screen), activity.getString(R.string.flip_screen_detail), prefs.flipScreen(), value -> {
             prefs.setFlipScreen(value);
             Orientation.apply(activity);

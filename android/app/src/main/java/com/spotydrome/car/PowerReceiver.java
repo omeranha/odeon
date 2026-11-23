@@ -6,7 +6,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
 
-// In the car, power follows the ignition: losing it pauses, getting it back resumes what was playing.
+// On external power, losing it pauses and getting it back resumes what was playing.
 public final class PowerReceiver extends BroadcastReceiver {
 
     @Override

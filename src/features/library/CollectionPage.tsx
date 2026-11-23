@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { useT } from '../../i18n'
 import { shuffleLabel, usePlayerStore } from '../player/playerStore'
 import { ShuffleIcon } from '../player/ShuffleIcon'
 
@@ -52,10 +53,11 @@ export function CollectionPage({ color = DEFAULT_COLOR, artwork, roundArtwork = 
 }
 
 function BackButton() {
+  const t = useT()
   const navigate = useNavigate()
   const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
   return (
-    <button type="button" aria-label="Go back" onClick={() => (canGoBack ? navigate(-1) : navigate('/'))} className="absolute top-3 left-3 z-10 grid size-9 place-items-center rounded-full bg-black/40 md:hidden">
+    <button type="button" aria-label={t('library.goBack')} onClick={() => (canGoBack ? navigate(-1) : navigate('/'))} className="absolute top-3 left-3 z-10 grid size-9 place-items-center rounded-full bg-black/40 md:hidden">
       <ChevronLeft className="size-6" />
     </button>
   )

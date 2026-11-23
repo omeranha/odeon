@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { showToast } from '../../components/toastStore'
+import { t } from '../../i18n'
 import { coverSongOf, fromRemoteSong, remoteApi, toRemoteSong, type RemoteCommand, type RemoteDevice } from '../../lib/remote'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { useCredentials } from '../library/queries'
@@ -8,7 +9,7 @@ import { previousOrRestart, seekTo, setStartPosition } from './audioEngine'
 import { usePlayerStore, type RepeatMode } from './playerStore'
 import { useProgressStore } from './progressStore'
 
-// The player controls act on whichever device plays for this account: this one, or another (the car, a phone).
+// The player controls act on whichever device plays for this account: this one, or another (the Android app, a phone).
 export interface Transport {
   song: SubsonicSong | undefined
   isPlaying: boolean
@@ -47,7 +48,7 @@ export function useSendCommand() {
   const credentials = useCredentials()
   return (device: RemoteDevice, command: RemoteCommand) =>
     remoteApi.send(credentials, device.id, command).catch((error: unknown) => {
-      showToast(error instanceof Error ? error.message : "The other device didn't respond")
+      showToast(error instanceof Error ? error.message : t('remote.noResponse'))
     })
 }
 
@@ -137,7 +138,7 @@ export function useTransferPlayback() {
     }
     const song = player.queue[player.currentIndex]
     if (!song) {
-      showToast('Play something first, then move it to another device')
+      showToast(t('remote.playSomethingFirst'))
       return
     }
     const songs = player.queue.slice(player.currentIndex, player.currentIndex + 500).map(toRemoteSong)

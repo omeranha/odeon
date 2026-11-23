@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OdeonCar"
+rootProject.name = "OdeonAndroid"
 include(":app")

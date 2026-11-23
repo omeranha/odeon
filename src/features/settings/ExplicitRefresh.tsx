@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { ConfirmDialog } from '../../components/Dialog'
 import { ExplicitBadge } from '../../components/ExplicitBadge'
 import { showToast } from '../../components/toastStore'
+import { useT } from '../../i18n'
 import { DowntifyApiError, explicitApi, type ExplicitRefreshStatus } from '../../lib/downtify'
-import { pluralize } from '../../lib/format'
 import { credentialsOf, useCurrentProfile } from '../profiles/profileStore'
 import { pillButton } from './SecuritySettings'
 
@@ -12,6 +12,8 @@ const statusKey = ['getMusic', 'explicit'] as const
 const isRunning = (status?: ExplicitRefreshStatus) => status?.phase === 'scanning' || status?.phase === 'replacing'
 
 export function ExplicitRefresh() {
+  const t = useT()
+  const songs = (count: number) => t('common.songs', { count })
   const credentials = credentialsOf(useCurrentProfile())
   const queryClient = useQueryClient()
   const { data, isPending, isError, error } = useQuery({ queryKey: statusKey, queryFn: () => explicitApi.status(credentials), refetchInterval: (query) => (isRunning(query.state.data) ? 3000 : false) })
@@ -32,8 +34,8 @@ export function ExplicitRefresh() {
     }
   }
 
-  if (isPending) return <p className="text-sm text-subdued">Loading…</p>
-  if (isError) return <p className="text-sm text-subdued">{error instanceof DowntifyApiError ? error.message : "This isn't available right now."}</p>
+  if (isPending) return <p className="text-sm text-subdued">{t('accountSettings.loading')}</p>
+  if (isError) return <p className="text-sm text-subdued">{error instanceof DowntifyApiError ? error.message : t('accountSettings.unavailable')}</p>
 
   const selected = data.found.filter((candidate) => !excluded.has(candidate.file))
   const toggle = (file: string) =>
@@ -45,38 +47,38 @@ export function ExplicitRefresh() {
     })
   const scan = () => {
     setExcluded(new Set())
-    void act(() => explicitApi.scan(credentials), "The check couldn't start")
+    void act(() => explicitApi.scan(credentials), t('accountSettings.explicitCheckFailed'))
   }
   const replace = () => {
     setConfirming(false)
-    void act(() => explicitApi.replace(credentials, selected.map((candidate) => candidate.file)), "The songs couldn't be replaced")
+    void act(() => explicitApi.replace(credentials, selected.map((candidate) => candidate.file)), t('accountSettings.explicitReplaceFailed'))
   }
 
   return (
     <div>
-      <p className="mb-3 text-sm text-subdued">Finds songs whose file is a clean edit although YouTube Music has the explicit version, and replaces their audio with it. Each file keeps its place in the library and in playlists, and gets the explicit tag. Lossless files are skipped.</p>
+      <p className="mb-3 text-sm text-subdued">{t('accountSettings.explicitDescription')}</p>
       {data.error && <p className="mb-3 rounded bg-danger/15 px-3 py-2 text-sm">{data.error}</p>}
 
       {data.phase === 'scanning' && (
         <div className="flex flex-wrap items-center gap-3">
-          <Progress value={data.checked} total={data.total} label={data.total > 0 ? `Checked ${data.checked} of ${pluralize(data.total, 'song')}, ${data.found.length} found` : 'Reading the library…'} />
-          <button type="button" disabled={busy} onClick={() => void act(() => explicitApi.cancel(credentials), "The check couldn't be stopped")} className={pillButton}>
-            Stop
+          <Progress value={data.checked} total={data.total} label={data.total > 0 ? t('accountSettings.explicitChecked', { checked: data.checked, total: songs(data.total), found: data.found.length }) : t('accountSettings.readingLibrary')} />
+          <button type="button" disabled={busy} onClick={() => void act(() => explicitApi.cancel(credentials), t('accountSettings.explicitStopFailed'))} className={pillButton}>
+            {t('accountSettings.stop')}
           </button>
         </div>
       )}
 
-      {data.phase === 'replacing' && <Progress value={data.replace.done + data.replace.failed.length} total={data.replace.total} label={`Replacing songs: ${data.replace.done + data.replace.failed.length} of ${data.replace.total} finished`} />}
+      {data.phase === 'replacing' && <Progress value={data.replace.done + data.replace.failed.length} total={data.replace.total} label={t('accountSettings.explicitReplacing', { finished: data.replace.done + data.replace.failed.length, total: data.replace.total })} />}
 
       {data.phase === 'done' && (
         <div className="mb-4 text-sm">
           <p className="font-bold">
-            Replaced {data.replace.done} of {pluralize(data.replace.total, 'song')}.
+            {t('accountSettings.explicitReplaced', { done: data.replace.done, total: songs(data.replace.total) })}
           </p>
-          {data.replace.done > 0 && <p className="text-subdued">Navidrome is rescanning the library, so the explicit tags show up in a few minutes. Songs saved for offline listening keep the old audio until you remove the download and download them again.</p>}
+          {data.replace.done > 0 && <p className="text-subdued">{t('accountSettings.explicitRescan')}</p>}
           {data.replace.failed.length > 0 && (
             <details className="mt-2">
-              <summary className="cursor-pointer text-subdued hover:text-white">{pluralize(data.replace.failed.length, 'song')} failed</summary>
+              <summary className="cursor-pointer text-subdued hover:text-white">{t('accountSettings.songsFailed', { count: data.replace.failed.length })}</summary>
               <ul className="mt-2 flex flex-col gap-1 text-xs text-subdued">
                 {data.replace.failed.map((failure, index) => (
                   <li key={`${failure.title}-${index}`}>
@@ -92,9 +94,9 @@ export function ExplicitRefresh() {
       {(data.phase === 'scanned' || data.phase === 'done') && data.found.length > 0 && (
         <>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm">{data.phase === 'done' ? `${pluralize(data.found.length, 'song')} still to replace` : `${pluralize(data.found.length, 'song')} found`}</p>
+            <p className="text-sm">{data.phase === 'done' ? t('accountSettings.stillToReplace', { songs: songs(data.found.length) }) : t('accountSettings.found', { songs: songs(data.found.length) })}</p>
             <button type="button" onClick={() => setExcluded(selected.length === 0 ? new Set() : new Set(data.found.map((candidate) => candidate.file)))} className="text-xs font-bold text-subdued hover:text-white hover:underline">
-              {selected.length === 0 ? 'Select all' : 'Select none'}
+              {selected.length === 0 ? t('accountSettings.selectAll') : t('accountSettings.selectNone')}
             </button>
           </div>
           <ul className="mb-3 flex max-h-72 flex-col gap-1 overflow-y-auto">
@@ -108,7 +110,7 @@ export function ExplicitRefresh() {
                     <span className="ml-2 text-subdued">{candidate.artist}</span>
                   </span>
                   <a href={`https://music.youtube.com/watch?v=${candidate.videoId}`} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="shrink-0 text-xs text-subdued hover:text-white hover:underline">
-                    Listen
+                    {t('accountSettings.listen')}
                   </a>
                 </label>
               </li>
@@ -117,22 +119,22 @@ export function ExplicitRefresh() {
         </>
       )}
 
-      {data.phase === 'scanned' && data.found.length === 0 && <p className="mb-3 text-sm text-subdued">No clean copies found. Every song is already explicit, or YouTube Music has no explicit version of it.</p>}
+      {data.phase === 'scanned' && data.found.length === 0 && <p className="mb-3 text-sm text-subdued">{t('accountSettings.noCleanCopies')}</p>}
 
       {!isRunning(data) && (
         <div className="flex flex-wrap gap-3">
           {data.found.length > 0 && (
             <button type="button" disabled={busy || selected.length === 0} onClick={() => setConfirming(true)} className={pillButton}>
-              Replace {pluralize(selected.length, 'song')}
+              {t('accountSettings.replaceSongs', { songs: songs(selected.length) })}
             </button>
           )}
           <button type="button" disabled={busy} onClick={scan} className={pillButton}>
-            {data.phase === 'idle' ? 'Check library' : 'Check again'}
+            {data.phase === 'idle' ? t('accountSettings.checkLibrary') : t('accountSettings.checkAgain')}
           </button>
         </div>
       )}
 
-      {confirming && <ConfirmDialog title={`Replace ${pluralize(selected.length, 'song')}?`} message="Downtify downloads the explicit version of each song and replaces the audio of its file. This can't be undone from here." confirmLabel="Replace" onConfirm={replace} onClose={() => setConfirming(false)} />}
+      {confirming && <ConfirmDialog title={t('accountSettings.replaceTitle', { songs: songs(selected.length) })} message={t('accountSettings.replaceMessage')} confirmLabel={t('accountSettings.replace')} onConfirm={replace} onClose={() => setConfirming(false)} />}
     </div>
   )
 }

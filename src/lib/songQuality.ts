@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { SubsonicSong } from './subsonic/types'
 
 export interface SongQuality {
@@ -13,7 +14,7 @@ const YOUTUBE_MUSIC_KBPS = 130
 const kilohertz = (hertz: number) => String(Number((hertz / 1000).toFixed(1)))
 
 export function songQuality(song: SubsonicSong): SongQuality | undefined {
-  if (song.external) return { label: `~${YOUTUBE_MUSIC_KBPS} kbps`, title: `From YouTube Music, about ${YOUTUBE_MUSIC_KBPS} kbps. Downloading it to the library keeps that quality.` }
+  if (song.external) return { label: `~${YOUTUBE_MUSIC_KBPS} kbps`, title: t('library.qualityStreamed', { kbps: YOUTUBE_MUSIC_KBPS }) }
   const suffix = song.suffix?.toLowerCase()
   if (!suffix) return undefined
   // An .m4a file is AAC unless its bitrate is far beyond anything lossy, which means Apple Lossless.
@@ -23,7 +24,7 @@ export function songQuality(song: SubsonicSong): SongQuality | undefined {
     const detail = song.bitDepth && song.samplingRate ? `${song.bitDepth}-bit / ${kilohertz(song.samplingRate)} kHz` : undefined
     return {
       label: song.bitDepth && song.samplingRate ? `${codec} ${song.bitDepth}/${kilohertz(song.samplingRate)}` : codec,
-      title: `${codec}, lossless${detail ? `, ${detail}` : ''}${song.bitRate ? `, ${song.bitRate} kbps` : ''}`,
+      title: `${t('library.qualityLossless', { codec })}${detail ? `, ${detail}` : ''}${song.bitRate ? `, ${song.bitRate} kbps` : ''}`,
     }
   }
   return { label: song.bitRate ? `${codec} ${song.bitRate}` : codec, title: `${codec}${song.bitRate ? `, ${song.bitRate} kbps` : ''}` }

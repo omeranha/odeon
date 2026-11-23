@@ -89,7 +89,7 @@ export function createInnertube() {
     return response.status === 206
   }
 
-  // The highest-bitrate audio. `aac` keeps to AAC in MP4, which every browser and the car app decode; `any` also allows Opus,
+  // The highest-bitrate audio. `aac` keeps to AAC in MP4, which every browser and the Android app decode; `any` also allows Opus,
   // a little better at the same size, for browsers that play it. Surround formats (AC-3) have the highest bitrates and play nowhere.
   function pick(formats: RawFormat[], codec: AudioCodec): RawFormat | undefined {
     const wanted = codec === 'aac' ? ['mp4a'] : ['mp4a', 'opus']

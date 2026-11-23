@@ -1,14 +1,17 @@
 import { useEffect } from 'react'
 import { showToast } from '../../components/toastStore'
+import { t } from '../../i18n'
+import { isOnline, onDisconnect, onReconnect } from '../../lib/connection'
 import { COVER_SIZES } from '../../lib/offlineCaches'
 import { getCoverArtUrl, getStreamUrl, scrobble } from '../../lib/subsonic/api'
 import type { SubsonicCredentials } from '../../lib/subsonic/client'
 import type { SubsonicSong } from '../../lib/subsonic/types'
+import { hasDeviceCopy, isSongPlayable } from '../downloads/availability'
 import { getOfflineAudioUrl, useDownloadStore } from '../downloads/downloadManager'
 import { credentialsOf, useCurrentProfile } from '../profiles/profileStore'
 import { recordPlay, recordPlaylistPlay } from './history'
 import { usePlayerStore } from './playerStore'
-import { getCachedAudioUrl, hasCachedSong } from './playbackCache'
+import { cacheSong, cancelCaching, getCachedAudioUrl, isSavedWhileStreaming, onPlaybackCached, onWorkerSavingStopped, stopSavingThroughWorker, withSaveHint } from './playbackCache'
 import { prefetchStream } from './prefetch'
 import { useProgressStore } from './progressStore'
 
@@ -38,6 +41,11 @@ let pendingElementSeek = 0
 let recoveries = 0
 const MAX_RECOVERIES = 3
 const EARLY_END_SECONDS = 5
+// Set when the connection drops with nothing on the device to keep playing; the song continues from the same spot once it is back.
+let resumeOnReconnect = false
+let cachingStartedFor = -1
+// Whether the current song has produced sound; a worker-served stream that fails before that is treated as the worker's fault.
+let audioHasPlayed = false
 
 export function getAudioElement(): HTMLAudioElement {
   return audio
@@ -97,52 +105,25 @@ function setSource(url: string) {
   audio.src = url
 }
 
+// Always the original file for library songs: Navidrome sends it untouched and seeks with range requests.
+function streamUrlFor(song: SubsonicSong): string | undefined {
+  if (song.external) return directFailed.has(song.id) ? withoutDirect(song.external.streamUrl) : song.external.streamUrl
+  return context ? getStreamUrl(context.credentials, song.id, { format: 'raw', maxBitRate: 0 }) : undefined
+}
+
 function loadStream(song: SubsonicSong, offset: number) {
-  if (song.external) {
-    streamOffset = 0
-    streamIsRaw = true
-    pendingElementSeek = offset
-    setSource(directFailed.has(song.id) ? withoutDirect(song.external.streamUrl) : song.external.streamUrl)
-    return
-  }
-  if (!context) return
-  // Always the original file: Navidrome sends it untouched and seeks with range requests.
+  const url = streamUrlFor(song)
+  if (!url) return
   streamOffset = 0
   streamIsRaw = true
   pendingElementSeek = offset
-  setSource(getStreamUrl(context.credentials, song.id, { format: 'raw', maxBitRate: 0 }))
+  // A song loaded while paused (the queue restored on open) is only preloaded, and saving all of it would cost data for a song that may never play.
+  setSource(usePlayerStore.getState().isPlaying ? withSaveHint(song, url) : url)
 }
 
-function loadSong(song: SubsonicSong | undefined) {
-  const token = ++loadToken
-  loadedSong = song ?? null
-  nowPlayingReported = false
-  scrobbled = false
-  pendingLoad = null
-  recoveries = 0
-  pendingElementSeek = 0
-  // Only the first load after the page opens resumes; choosing a song later starts it from the beginning.
-  const start = startAt || (song && usePlayerStore.getState().playbackId === 0 ? savedPosition(song.id) : 0)
-  startAt = 0
-  registerMediaSessionHandlers()
-  updateMediaMetadata(loadedSong)
-  if (!song) {
-    streamOffset = 0
-    audio.removeAttribute('src')
-    audio.load()
-    useProgressStore.setState({ position: 0, duration: 0 })
-    return
-  }
-  useProgressStore.setState({ position: start, duration: song.duration ?? 0 })
-  savePosition(true)
-
-  // Streamed songs load synchronously so play() stays inside the user's tap, which iOS requires.
+function loadFromDevice(song: SubsonicSong, start: number, token: number): Promise<void> {
   const downloaded = useDownloadStore.getState().songs[song.id]?.state === 'done'
-  if (!downloaded && !(hasPlayed && hasCachedSong(song.id))) {
-    loadStream(song, start)
-    return
-  }
-  pendingLoad = (downloaded ? getOfflineAudioUrl(song.id) : getCachedAudioUrl(song.id))
+  return (downloaded ? getOfflineAudioUrl(song.id) : getCachedAudioUrl(song.id))
     .catch(() => undefined)
     .then((offlineUrl) => {
       if (token !== loadToken) {
@@ -160,14 +141,82 @@ function loadSong(song: SubsonicSong | undefined) {
       objectUrl = offlineUrl
     })
 }
+function loadSong(song: SubsonicSong | undefined) {
+  const token = ++loadToken
+  loadedSong = song ?? null
+  nowPlayingReported = false
+  scrobbled = false
+  pendingLoad = null
+  recoveries = 0
+  resumeOnReconnect = false
+  audioHasPlayed = false
+  pendingElementSeek = 0
+  cancelCaching(song?.id)
+  // Only the first load after the page opens resumes; choosing a song later starts it from the beginning.
+  const start = startAt || (song && usePlayerStore.getState().playbackId === 0 ? savedPosition(song.id) : 0)
+  startAt = 0
+  registerMediaSessionHandlers()
+  updateMediaMetadata(loadedSong)
+  if (!song) {
+    streamOffset = 0
+    audio.removeAttribute('src')
+    audio.load()
+    useProgressStore.setState({ position: 0, duration: 0 })
+    return
+  }
+  useProgressStore.setState({ position: start, duration: song.duration ?? 0 })
+  savePosition(true)
 
+  if (!isSongPlayable(song.id)) {
+    streamOffset = 0
+    audio.removeAttribute('src')
+    audio.load()
+    return
+  }
+  // Streamed songs load synchronously so play() stays inside the user's tap, which iOS requires.
+  if (!(hasPlayed && hasDeviceCopy(song.id))) {
+    loadStream(song, start)
+    return
+  }
+  pendingLoad = loadFromDevice(song, start, token)
+}
 // Downtify downloads a whole song before it serves the first byte, which is what makes a first play wait. The next
 // song is fetched into its cache while this one plays, so moving on to it starts right away.
 function prefetchNext() {
-  const { queue, currentIndex, repeat } = usePlayerStore.getState()
-  prefetchStream((queue[currentIndex + 1] ?? (repeat === 'all' ? queue[0] : undefined))?.external?.streamUrl)
+  prefetchStream(upcomingSong()?.external?.streamUrl)
 }
 
+function upcomingSong(): SubsonicSong | undefined {
+  const { queue, currentIndex, repeat } = usePlayerStore.getState()
+  if (repeat === 'one') return undefined
+  return queue[currentIndex + 1] ?? (repeat === 'all' ? queue[0] : undefined)
+}
+
+function cacheUpcoming() {
+  const next = upcomingSong()
+  const url = next && streamUrlFor(next)
+  if (next && url && next.id !== loadedSong?.id) void cacheSong(next, url, true)
+}
+
+// The song is kept on the device as soon as it plays, and then the next one, so a dropped connection doesn't cut either of them off.
+// When the service worker saves the song along with the stream, it is the worker's announcement that moves on to the next one.
+function cacheAround() {
+  if (cachingStartedFor === loadToken || !loadedSong) return
+  cachingStartedFor = loadToken
+  if (isSavedWhileStreaming(audio.currentSrc)) return
+  const token = loadToken
+  void cacheSong(loadedSong, audio.currentSrc).then(() => token === loadToken && cacheUpcoming())
+}
+
+onPlaybackCached((songId) => songId === loadedSong?.id && cacheUpcoming())
+
+// The worker can't save this server's streams, so the current song is fetched by the app like it was before.
+onWorkerSavingStopped(() => {
+  const song = loadedSong
+  if (!song) return
+  const token = loadToken
+  void cacheSong(song, audio.currentSrc).then(() => token === loadToken && cacheUpcoming())
+})
 // The server plays a YouTube Music song straight from YouTube (direct=1). A browser that can't decode that stream gets the
 // file Downtify prepares instead, once per song.
 const directFailed = new Set<string>()
@@ -187,13 +236,28 @@ function switchToPreparedFile(): boolean {
   return true
 }
 
-// Picks the stream up again where it broke off. Returns false once a song has failed too often to keep trying.
+// Picks the song up again where it broke off, from the copy on the device when there is one. Returns false once a song has failed too often to keep trying.
 function recover(): boolean {
-  if (!loadedSong || recoveries >= MAX_RECOVERIES || !navigator.onLine) return false
-  recoveries++
+  if (!loadedSong) return false
   const song = loadedSong
   const position = currentPosition()
   const token = loadToken
+  const onDevice = hasDeviceCopy(song.id)
+  if (!isOnline() && !onDevice) {
+    if (!resumeOnReconnect) {
+      resumeOnReconnect = true
+      usePlayerStore.getState().setPlaying(false)
+      showToast(t('player.connectionLost'))
+    }
+    return true
+  }
+  if (recoveries >= MAX_RECOVERIES) return false
+  recoveries++
+  if (onDevice) {
+    pendingLoad = loadFromDevice(song, position, token)
+    if (usePlayerStore.getState().isPlaying) startPlayback()
+    return true
+  }
   setTimeout(() => {
     if (token !== loadToken || loadedSong !== song) return
     loadStream(song, position)
@@ -202,7 +266,16 @@ function recover(): boolean {
   return true
 }
 
+function skipUnavailable() {
+  showToast(t('player.unavailableOffline'))
+  usePlayerStore.getState().next()
+}
+
 function startPlayback() {
+  if (loadedSong && !isSongPlayable(loadedSong.id)) {
+    skipUnavailable()
+    return
+  }
   const play = () =>
     audio.play().catch((error: unknown) => {
       if (error instanceof DOMException && error.name === 'AbortError') return
@@ -217,7 +290,6 @@ function startPlayback() {
     if (token === loadToken && usePlayerStore.getState().isPlaying) void play()
   })
 }
-
 function isSeekable(time: number): boolean {
   for (let range = 0; range < audio.seekable.length; range++) {
     if (time >= audio.seekable.start(range) && time <= audio.seekable.end(range)) return true
@@ -356,8 +428,10 @@ audio.addEventListener('loadedmetadata', () => {
 audio.addEventListener('playing', () => {
   if (priming) return
   hasPlayed = true
+  audioHasPlayed = true
   recoveries = 0
   if (loadedSong) recordPlay(loadedSong.id)
+  cacheAround()
   const { source } = usePlayerStore.getState()
   if (source?.type === 'playlist' && source.id) recordPlaylistPlay(source.id)
   prefetchNext()
@@ -391,9 +465,37 @@ audio.addEventListener('ended', () => {
 audio.addEventListener('error', () => {
   if (priming || !loadedSong) return
   if (switchToPreparedFile()) return
+  if (!audioHasPlayed && isSavedWhileStreaming(audio.currentSrc)) {
+    stopSavingThroughWorker()
+    loadStream(loadedSong, currentPosition())
+    if (usePlayerStore.getState().isPlaying) startPlayback()
+    return
+  }
   if (recover()) return
   usePlayerStore.getState().setPlaying(false)
-  showToast(navigator.onLine ? "This song can't be played right now." : "You're offline. Downloaded songs still play.")
+  showToast(isOnline() ? t('player.cannotPlay') : t('player.offlineDownloadsOnly'))
+})
+
+// A song that stopped on its own while offline resumes on its own; so does one whose stream went quiet without an error.
+onReconnect(() => {
+  const song = loadedSong
+  if (!song) return
+  const playing = usePlayerStore.getState().isPlaying
+  const stalled = playing && !audio.paused && audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA
+  if (!resumeOnReconnect && !stalled) return
+  resumeOnReconnect = false
+  recoveries = 0
+  loadStream(song, currentPosition())
+  if (playing) startPlayback()
+  else usePlayerStore.getState().setPlaying(true)
+})
+
+// The stream can't be trusted once the connection is gone, so a song kept on the device takes over from the same spot.
+onDisconnect(() => {
+  const song = loadedSong
+  if (!song || audio.paused || (objectUrl !== null && audio.src === objectUrl) || !hasDeviceCopy(song.id)) return
+  pendingLoad = loadFromDevice(song, currentPosition(), loadToken)
+  startPlayback()
 })
 
 window.addEventListener('pagehide', () => savePosition(true))

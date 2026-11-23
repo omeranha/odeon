@@ -5,8 +5,10 @@ import { Link } from 'react-router'
 import { DropdownMenu, type MenuEntry } from '../../components/DropdownMenu'
 import { ExplicitBadge } from '../../components/ExplicitBadge'
 import { QualityBadge } from '../../components/QualityBadge'
+import { useT } from '../../i18n'
 import { formatTime } from '../../lib/format'
 import type { SubsonicSong } from '../../lib/subsonic/types'
+import { useSongPlayable } from '../downloads/availability'
 import { SongDownloadIndicator } from '../downloads/SongDownloadIndicator'
 import { AddSongButton } from '../getMusic/CatalogResults'
 import { usePlayerStore, type PlaySource } from '../player/playerStore'
@@ -35,12 +37,14 @@ function gridColumns(showAlbum: boolean): string {
 }
 
 export function TrackRow({ song, number, showAlbum = false, showCover = false, onPlay, extraMenuItems, dragHandle, rowRef, rowStyle, dragging }: TrackRowProps) {
+  const t = useT()
   const active = usePlayerStore((state) => state.queue[state.currentIndex]?.id === song.id)
   const playing = usePlayerStore((state) => state.isPlaying) && active
   const menuItems = useSongMenuItems(song, extraMenuItems)
+  const playable = useSongPlayable(song.id)
 
   function handleClick() {
-    if (window.matchMedia('(pointer: coarse)').matches) onPlay()
+    if (playable && window.matchMedia('(pointer: coarse)').matches) onPlay()
   }
 
   function handleNumberButton(event: { stopPropagation: () => void }) {
@@ -50,10 +54,10 @@ export function TrackRow({ song, number, showAlbum = false, showCover = false, o
   }
 
   return (
-    <div ref={rowRef} style={rowStyle} role="row" onClick={handleClick} onDoubleClick={onPlay} className={clsx('group grid items-center gap-3 rounded-md px-2 py-2 select-none hover:bg-white/10 md:gap-4 md:px-4', gridColumns(showAlbum), dragging && 'bg-highlight shadow-xl')}>
+    <div ref={rowRef} style={rowStyle} role="row" onClick={handleClick} onDoubleClick={playable ? onPlay : undefined} aria-disabled={!playable || undefined} className={clsx('group grid items-center gap-3 rounded-md px-2 py-2 select-none hover:bg-white/10 md:gap-4 md:px-4', gridColumns(showAlbum), dragging && 'bg-highlight shadow-xl', !playable && 'opacity-40')}>
       <div className="hidden w-6 justify-end text-subdued md:flex">
         <span className={clsx('tabular-nums group-hover:hidden', active && 'text-accent')}>{playing ? <AudioLines className="size-4" /> : number}</span>
-        <button type="button" aria-label={playing ? 'Pause' : `Play ${song.title}`} onClick={handleNumberButton} onDoubleClick={stopPropagation} className="hidden text-white group-hover:block">
+        <button type="button" aria-label={playing ? t('library.pause') : t('library.playSong', { title: song.title })} onClick={handleNumberButton} onDoubleClick={stopPropagation} disabled={!playable} className="hidden text-white group-hover:block disabled:cursor-not-allowed">
           {playing ? <Pause className="size-4" fill="currentColor" /> : <Play className="size-4" fill="currentColor" />}
         </button>
       </div>
@@ -99,7 +103,7 @@ export function TrackRow({ song, number, showAlbum = false, showCover = false, o
         {song.external && <AddSongButton song={song} />}
         <LikeButton kind="song" item={song} size="sm" className="hidden md:block md:opacity-0 md:group-hover:opacity-100 md:data-[starred=true]:opacity-100" />
         <span className="hidden w-11 text-right text-sm text-subdued tabular-nums md:block">{formatTime(song.duration ?? 0)}</span>
-        <DropdownMenu label={`More options for ${song.title}`} items={menuItems} header={<SongMenuHeader song={song} />} className="md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" />
+        <DropdownMenu label={t('library.moreOptionsFor', { title: song.title })} items={menuItems} header={<SongMenuHeader song={song} />} className="md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" />
         {dragHandle}
       </div>
     </div>
@@ -107,13 +111,14 @@ export function TrackRow({ song, number, showAlbum = false, showCover = false, o
 }
 
 export function TrackListHeader({ showAlbum = false }: { showAlbum?: boolean }) {
+  const t = useT()
   return (
     <div role="row" className={clsx('mb-2 hidden items-center gap-4 border-b border-white/10 px-4 pb-2 text-sm text-subdued md:grid', gridColumns(showAlbum))}>
       <span className="text-right">#</span>
-      <span>Title</span>
-      {showAlbum && <span>Album</span>}
+      <span>{t('library.columnTitle')}</span>
+      {showAlbum && <span>{t('library.columnAlbum')}</span>}
       <span className="flex justify-end pr-9">
-        <Clock3 className="size-4" aria-label="Duration" />
+        <Clock3 className="size-4" aria-label={t('library.duration')} />
       </span>
     </div>
   )
@@ -130,6 +135,7 @@ interface TrackListProps {
 }
 
 export function TrackList({ songs, source, showAlbum = false, showCover = false, showHeader = true, useTrackNumbers = false, groupByDisc = false }: TrackListProps) {
+  const t = useT()
   const multipleDiscs = groupByDisc && new Set(songs.map((song) => song.discNumber ?? 1)).size > 1
   const play = (index: number) => usePlayerStore.getState().playQueue(songs, index, source)
 
@@ -142,7 +148,7 @@ export function TrackList({ songs, source, showAlbum = false, showCover = false,
           <Fragment key={`${song.id}-${index}`}>
             {discStarts && (
               <p className="flex items-center gap-3 px-4 pt-6 pb-2 text-sm font-bold text-subdued">
-                <Disc3 className="size-4" /> Disc {song.discNumber ?? 1}
+                <Disc3 className="size-4" /> {t('library.disc', { number: song.discNumber ?? 1 })}
               </p>
             )}
             <TrackRow song={song} number={useTrackNumbers ? (song.track ?? index + 1) : index + 1} showAlbum={showAlbum} showCover={showCover} onPlay={() => play(index)} />

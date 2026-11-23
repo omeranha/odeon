@@ -47,7 +47,7 @@ final class Prefs {
         prefs.edit().remove("username").remove("displayName").remove("token").remove("salt").apply();
     }
 
-    // Identifies this tablet to the user's other devices; random, so it says nothing about the hardware.
+    // Identifies this device to the user's other devices; random, so it says nothing about the hardware.
     String deviceId() {
         String id = prefs.getString("deviceId", "");
         if (id.isEmpty()) {

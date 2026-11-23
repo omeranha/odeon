@@ -1,25 +1,26 @@
 import clsx from 'clsx'
-import { Car, Laptop, MonitorSpeaker, Smartphone } from 'lucide-react'
+import { Laptop, MonitorSpeaker, Smartphone } from 'lucide-react'
 import { Dialog } from '../../components/Dialog'
+import { useT } from '../../i18n'
 import { coverSongOf, type RemoteDevice } from '../../lib/remote'
 import { SongCover } from '../library/cards'
 import { useSendCommand, useTransferPlayback } from '../player/transport'
 import { useActiveRemote, useSessionStore } from './session'
 
 function DeviceIcon({ device, className }: { device: Pick<RemoteDevice, 'kind' | 'name'>; className?: string }) {
-  if (device.kind === 'car') return <Car className={className} />
-  if (/iPhone|Android|iPad/.test(device.name)) return <Smartphone className={className} />
+  if (device.kind === 'android' || /iPhone|Android|iPad/.test(device.name)) return <Smartphone className={className} />
   return <Laptop className={className} />
 }
 
 // The "devices" button in the players: lights up while playback runs on another device.
 export function RemoteDevicesButton({ className }: { className?: string }) {
+  const t = useT()
   const remote = useActiveRemote()
   const others = useSessionStore((state) => state.devices.filter((device) => device.online && device.id !== state.deviceId).length)
   const setPickerOpen = useSessionStore((state) => state.setPickerOpen)
   if (others === 0 && !remote) return null
   return (
-    <button type="button" aria-label="Choose where to play" onClick={() => setPickerOpen(true)} className={clsx('relative transition hover:scale-105', remote ? 'text-accent' : 'text-subdued hover:text-white', className)}>
+    <button type="button" aria-label={t('remote.chooseDevice')} onClick={() => setPickerOpen(true)} className={clsx('relative transition hover:scale-105', remote ? 'text-accent' : 'text-subdued hover:text-white', className)}>
       <MonitorSpeaker className="size-4" />
       {remote && <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-accent" />}
     </button>
@@ -34,6 +35,7 @@ export function DevicePicker() {
 }
 
 function DevicePickerDialog({ onClose }: { onClose: () => void }) {
+  const t = useT()
   const allDevices = useSessionStore((state) => state.devices)
   const deviceId = useSessionStore((state) => state.deviceId)
   const devices = allDevices.filter((device) => device.online && device.id !== deviceId)
@@ -47,14 +49,14 @@ function DevicePickerDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog title="Play on" onClose={onClose}>
+    <Dialog title={t('remote.playOn')} onClose={onClose}>
       <ul className="flex flex-col gap-1">
         <li>
           <button type="button" onClick={() => choose('here')} className={clsx('flex w-full items-center gap-3 rounded-md px-3 py-3 text-left hover:bg-highlight', !remote && 'text-accent')}>
             <Laptop className="size-6 shrink-0" />
             <span className="min-w-0">
-              <span className="block font-bold">This device</span>
-              <span className="block truncate text-xs text-subdued">{remote ? 'Tap to move playback here' : 'Playing here'}</span>
+              <span className="block font-bold">{t('remote.thisDevice')}</span>
+              <span className="block truncate text-xs text-subdued">{remote ? t('remote.moveHere') : t('remote.playingHere')}</span>
             </span>
           </button>
         </li>
@@ -64,16 +66,16 @@ function DevicePickerDialog({ onClose }: { onClose: () => void }) {
               <DeviceIcon device={device} className="size-6 shrink-0" />
               <span className="min-w-0">
                 <span className="block font-bold">{device.name}</span>
-                <span className="block truncate text-xs text-subdued">{device.state?.song ? `${device.state.playing ? 'Playing' : 'Paused'}: ${device.state.song.title}` : 'Nothing playing'}</span>
+                <span className="block truncate text-xs text-subdued">{device.state?.song ? t(device.state.playing ? 'remote.devicePlaying' : 'remote.devicePaused', { title: device.state.song.title }) : t('remote.nothingPlaying')}</span>
               </span>
             </button>
           </li>
         ))}
       </ul>
-      {devices.length === 0 && <p className="mt-2 text-sm text-subdued">Open Odeon on another device with this account (another browser, your phone or the car tablet) and it shows up here.</p>}
+      {devices.length === 0 && <p className="mt-2 text-sm text-subdued">{t('remote.noOtherDevices')}</p>}
       {remote?.state && remote.state.upcoming.length > 1 && (
         <div className="mt-5">
-          <p className="mb-1 text-sm font-bold">Up next on {remote.name}</p>
+          <p className="mb-1 text-sm font-bold">{t('remote.upNextOn', { name: remote.name })}</p>
           <ul className="flex flex-col">
             {remote.state.upcoming.slice(1, 40).map((song, index) => (
               <li key={`${song.id}-${index}`}>
@@ -95,6 +97,7 @@ function DevicePickerDialog({ onClose }: { onClose: () => void }) {
 
 // Shown under the song in the players while another device plays.
 export function PlayingOnLabel({ name }: { name: string }) {
+  const t = useT()
   const setPickerOpen = useSessionStore((state) => state.setPickerOpen)
   return (
     <button
@@ -105,7 +108,7 @@ export function PlayingOnLabel({ name }: { name: string }) {
       }}
       className="flex items-center gap-1 truncate text-xs text-accent hover:underline"
     >
-      <MonitorSpeaker className="size-3 shrink-0" /> Playing on {name}
+      <MonitorSpeaker className="size-3 shrink-0" /> {t('remote.playingOn', { name })}
     </button>
   )
 }

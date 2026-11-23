@@ -1,8 +1,10 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from '../i18n'
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const t = useT()
   const titleId = useId()
 
   useEffect(() => {
@@ -18,7 +20,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
           <h2 id={titleId} className="text-2xl font-bold">
             {title}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-full text-subdued hover:bg-highlight hover:text-white">
+          <button type="button" onClick={onClose} aria-label={t('common.close')} className="grid size-8 place-items-center rounded-full text-subdued hover:bg-highlight hover:text-white">
             <X className="size-5" />
           </button>
         </header>
@@ -30,12 +32,13 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 }
 
 export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose }: { title: string; message: string; confirmLabel: string; onConfirm: () => void; onClose: () => void }) {
+  const t = useT()
   return (
     <Dialog title={title} onClose={onClose}>
       <p className="text-sm text-subdued">{message}</p>
       <div className="mt-6 flex justify-end gap-3">
         <button type="button" onClick={onClose} className="rounded-full px-5 py-2.5 text-sm font-bold text-subdued hover:scale-105 hover:text-white">
-          Cancel
+          {t('common.cancel')}
         </button>
         <button type="button" onClick={onConfirm} className="rounded-full bg-accent px-6 py-2.5 text-sm font-bold text-black hover:scale-105 hover:bg-accent-hover">
           {confirmLabel}

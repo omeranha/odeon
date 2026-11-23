@@ -73,7 +73,7 @@ final class Api {
                 .appendQueryParameter("t", prefs.token())
                 .appendQueryParameter("s", prefs.salt())
                 .appendQueryParameter("v", "1.16.1")
-                .appendQueryParameter("c", "odeon-car")
+                .appendQueryParameter("c", "odeon-android")
                 .appendQueryParameter("f", "json");
     }
 
@@ -99,7 +99,7 @@ final class Api {
             int code = error == null ? 0 : error.optInt("code");
             String message = error == null ? "The music server reported an error" : error.optString("message", "The music server reported an error");
             if (code == 40 || code == 41 || code == 44) {
-                throw new AuthException("This tablet is no longer signed in. Link it again from Odeon on your phone.");
+                throw new AuthException("This device is no longer signed in. Link it again from Odeon on your phone.");
             }
             throw new IOException(message);
         }
@@ -200,7 +200,7 @@ final class Api {
             return Http.request(context, Prefs.SERVER + path, method, body, authHeaders(), readTimeoutMs);
         } catch (Http.HttpException e) {
             if (e.status == 401) {
-                throw new AuthException("This tablet is no longer signed in. Link it again from Odeon on your phone.");
+                throw new AuthException("This device is no longer signed in. Link it again from Odeon on your phone.");
             }
             throw e;
         }

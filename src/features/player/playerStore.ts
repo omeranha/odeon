@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { t } from '../../i18n'
+import { isOnline } from '../../lib/connection'
 import type { SubsonicSong } from '../../lib/subsonic/types'
+import { isSongPlayable } from '../downloads/availability'
 import { recencyWeights } from './history'
 
 export type RepeatMode = 'off' | 'all' | 'one'
@@ -84,6 +87,23 @@ function freshShuffle(songs: SubsonicSong[]): SubsonicSong[] {
   return best
 }
 
+// Without a connection only songs kept on the device can play, so the others are passed over.
+function firstIndexToPlay(songs: SubsonicSong[], shuffle: boolean): number | undefined {
+  if (isOnline()) return shuffle ? Math.floor(Math.random() * songs.length) : 0
+  const playable = songs.flatMap((song, index) => (isSongPlayable(song.id) ? [index] : []))
+  if (playable.length === 0) return undefined
+  return shuffle ? playable[Math.floor(Math.random() * playable.length)] : playable[0]
+}
+
+function nextIndexToPlay(state: Pick<PlayerState, 'queue' | 'currentIndex' | 'repeat'>): number | undefined {
+  const { queue, currentIndex, repeat } = state
+  const playable = (index: number) => isSongPlayable(queue[index].id)
+  for (let index = currentIndex + 1; index < queue.length; index++) if (playable(index)) return index
+  if (repeat === 'off') return undefined
+  for (let index = 0; index <= currentIndex; index++) if (playable(index)) return index
+  return undefined
+}
+
 function withoutFirst<T>(items: T[], item: T): T[] {
   const index = items.indexOf(item)
   return index === -1 ? items : [...items.slice(0, index), ...items.slice(index + 1)]
@@ -143,7 +163,8 @@ export const usePlayerStore = create<PlayerState>()(
       playQueue: (songs, startIndex, source) =>
         set((state) => {
           if (songs.length === 0) return {}
-          const start = startIndex ?? (state.shuffle ? Math.floor(Math.random() * songs.length) : 0)
+          const start = startIndex ?? firstIndexToPlay(songs, state.shuffle)
+          if (start === undefined) return {}
           const base = { source, queuedCount: 0, isPlaying: true, playbackId: state.playbackId + 1, history: rememberCurrent(state) }
           if (!state.shuffle) return { ...base, queue: songs, originalQueue: null, currentIndex: start }
           const rest = songs.filter((_, index) => index !== start)
@@ -157,9 +178,10 @@ export const usePlayerStore = create<PlayerState>()(
         set((state) => {
           if (state.queue.length === 0) return {}
           const history = rememberCurrent(state)
-          const atEnd = state.currentIndex >= state.queue.length - 1
-          if (atEnd && state.repeat === 'off') return { currentIndex: 0, queuedCount: 0, isPlaying: false, playbackId: state.playbackId + 1, history }
-          return { currentIndex: atEnd ? 0 : state.currentIndex + 1, queuedCount: Math.max(0, state.queuedCount - 1), playbackId: state.playbackId + 1, history }
+          const target = nextIndexToPlay(state)
+          if (target === undefined) return { currentIndex: 0, queuedCount: 0, isPlaying: false, playbackId: state.playbackId + 1, history }
+          const queuedCount = target > state.currentIndex ? Math.max(0, state.queuedCount - (target - state.currentIndex)) : 0
+          return { currentIndex: target, queuedCount, playbackId: state.playbackId + 1, history }
         }),
 
       previous: () =>
@@ -282,9 +304,9 @@ export const usePlayerStore = create<PlayerState>()(
 )
 
 export function shuffleLabel(shuffle: boolean, smart: boolean, canSmartShuffle: boolean): string {
-  if (!shuffle) return 'Enable shuffle'
-  if (!smart && canSmartShuffle) return 'Enable smart shuffle'
-  return 'Disable shuffle'
+  if (!shuffle) return t('player.enableShuffle')
+  if (!smart && canSmartShuffle) return t('player.enableSmartShuffle')
+  return t('player.disableShuffle')
 }
 
 export function useCurrentSong(): SubsonicSong | undefined {

@@ -2,6 +2,7 @@ import { CircleArrowDown, CircleX, Disc3, Heart, LibraryBig, ListEnd, ListPlus, 
 import { useNavigate } from 'react-router'
 import type { MenuEntry } from '../../components/DropdownMenu'
 import { showToast } from '../../components/toastStore'
+import { useT } from '../../i18n'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { downloadSongs, removeSongDownload } from '../downloads/downloadManager'
 import { useDownloadContext, useSongDownload } from '../downloads/hooks'
@@ -11,6 +12,7 @@ import { useAddToPlaylistStore } from '../playlists/addToPlaylistStore'
 import { useIsStarred, useToggleSongLike } from './stars'
 
 export function useSongMenuItems(song: SubsonicSong, extraItems: MenuEntry[] = []): MenuEntry[] {
+  const t = useT()
   const navigate = useNavigate()
   const starred = useIsStarred(song)
   const toggleSongLike = useToggleSongLike()
@@ -22,46 +24,46 @@ export function useSongMenuItems(song: SubsonicSong, extraItems: MenuEntry[] = [
 
   async function handleRemoveDownload() {
     const removed = await removeSongDownload(song.id)
-    showToast(removed ? 'Removed from your downloads' : 'This song is still part of a downloaded album or playlist')
+    showToast(removed ? t('downloads.removed') : t('library.songStillDownloaded'))
   }
 
   const addToQueue: MenuEntry = {
-    label: 'Add to queue',
+    label: t('library.menuAddToQueue'),
     icon: ListEnd,
     onSelect: () => {
       usePlayerStore.getState().addToQueue([song])
-      showToast('Added to queue')
+      showToast(t('library.addedToQueue'))
     },
   }
 
-  const likeEntry: MenuEntry = { label: starred ? 'Remove from Liked Songs' : 'Save to Liked Songs', icon: Heart, onSelect: () => void toggleSongLike(song, !starred) }
+  const likeEntry: MenuEntry = { label: t(starred ? 'library.removeFromLikedSongs' : 'library.saveToLikedSongs'), icon: Heart, onSelect: () => void toggleSongLike(song, !starred) }
 
   // Streamed songs aren't in Navidrome yet, so playlists and offline downloads only work after they're added.
   const external = song.external
   if (external) {
     return [
       likeEntry,
-      { label: 'Add to your library', icon: LibraryBig, onSelect: () => void requestDownload([{ id: external.catalogId, title: song.title, artists: song.artist ? [song.artist] : [], explicit: false }]) },
+      { label: t('library.menuAddToLibrary'), icon: LibraryBig, onSelect: () => void requestDownload([{ id: external.catalogId, title: song.title, artists: song.artist ? [song.artist] : [], explicit: false }]) },
       addToQueue,
     ]
   }
 
   return [
-    { label: 'Add to playlist', icon: ListPlus, onSelect: () => openAddToPlaylist([song]) },
+    { label: t('library.menuAddToPlaylist'), icon: ListPlus, onSelect: () => openAddToPlaylist([song]) },
     ...extraItems,
     likeEntry,
     addToQueue,
     downloaded
-      ? { label: 'Remove download', icon: CircleX, onSelect: () => void handleRemoveDownload() }
+      ? { label: t('library.menuRemoveDownload'), icon: CircleX, onSelect: () => void handleRemoveDownload() }
       : {
-          label: 'Download',
+          label: t('library.menuDownload'),
           icon: CircleArrowDown,
           onSelect: () => {
             downloadSongs([song], downloadContext)
-            showToast('Downloading')
+            showToast(t('library.downloading'))
           },
         },
-    song.artistId ? { label: 'Go to artist', icon: User, onSelect: () => navigate(`/artist/${song.artistId}`) } : null,
-    song.albumId ? { label: 'Go to album', icon: Disc3, onSelect: () => navigate(`/album/${song.albumId}`) } : null,
+    song.artistId ? { label: t('library.menuGoToArtist'), icon: User, onSelect: () => navigate(`/artist/${song.artistId}`) } : null,
+    song.albumId ? { label: t('library.menuGoToAlbum'), icon: Disc3, onSelect: () => navigate(`/album/${song.albumId}`) } : null,
   ]
 }

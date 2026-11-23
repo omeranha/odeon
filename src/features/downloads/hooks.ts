@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { isOnline } from '../../lib/connection'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { credentialsOf, useCurrentProfile } from '../profiles/profileStore'
 import { saveCollection, useDownloadStore, type CollectionSummary, type DownloadContext, type SongDownload } from './downloadManager'
@@ -27,19 +28,6 @@ export function useCollectionDownload(type: CollectionType, id: string): Collect
   return { saved: true, state: done >= total ? 'done' : 'downloading', progress: total > 0 ? done / total : 1 }
 }
 
-function subscribeToOnline(callback: () => void) {
-  window.addEventListener('online', callback)
-  window.addEventListener('offline', callback)
-  return () => {
-    window.removeEventListener('online', callback)
-    window.removeEventListener('offline', callback)
-  }
-}
-
-export function useOnline(): boolean {
-  return useSyncExternalStore(subscribeToOnline, () => navigator.onLine)
-}
-
 export interface CollectionDownloadInput {
   type: CollectionType
   id: string
@@ -65,7 +53,7 @@ export function useKeepDownloadInSync(input: CollectionDownloadInput) {
   })
 
   useEffect(() => {
-    if (stored === null || stored === current || !navigator.onLine) return
+    if (stored === null || stored === current || !isOnline()) return
     void saveCollection(latest.current.input, latest.current.context)
   }, [stored, current])
 }
