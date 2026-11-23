@@ -19,7 +19,7 @@ set "ARCHIVE=%TEMP%\odeon-src.tar.gz"
 
 echo Packing project...
 if exist "%ARCHIVE%" del "%ARCHIVE%"
-tar.exe -czf "%ARCHIVE%" --exclude=./node_modules --exclude=./server/node_modules --exclude=./dist --exclude=./dev-dist --exclude=./.git --exclude=./.notes --exclude=./.env --exclude=./.env.local --exclude=./server/.env --exclude=./.vscode --exclude=./data --exclude=./android -C "%ROOT%" .
+tar.exe -czf "%ARCHIVE%" --exclude=./node_modules --exclude=./server/node_modules --exclude=./dist --exclude=./dev-dist --exclude=./.git --exclude=./.notes --exclude=./.env --exclude=./.env.local --exclude=./server/.env --exclude=./.vscode --exclude=./data --exclude=./android --exclude=./scripts/deploy.local.bat -C "%ROOT%" .
 if errorlevel 1 goto :failed
 
 echo Uploading to %SERVER%...

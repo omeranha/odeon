@@ -19,8 +19,9 @@ body,
 }
 
 :root {
-  /* The home indicator area below the tab bar, trimmed so the tabs sit lower; the indicator itself is only a thin line near the edge. */
-  --nav-inset: max(0px, calc(env(safe-area-inset-bottom) - 1rem));
+  /* The home indicator area below the tab bar, trimmed so the tabs sit lower; the indicator itself is only a thin line near the edge.
+     On a 34px inset this leaves 10px, which with the tab padding puts the labels about 18px above the screen edge, just over the indicator. */
+  --nav-inset: max(0px, calc(env(safe-area-inset-bottom) - 2rem));
 }
 
 body {

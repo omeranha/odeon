@@ -20,9 +20,15 @@ cd "$DIR"
 echo "Building and restarting (if the build fails, the running version stays up)..."
 docker compose up -d --build 2>&1 | grep -vE '^#[0-9]+ (\[|sha256|extracting|transferring|resolve|CACHED)' | tail -15
 
+healthy=no
 for i in $(seq 1 30); do
-  [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTAINER" 2>/dev/null)" = healthy ] && break
+  if [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTAINER" 2>/dev/null)" = healthy ]; then healthy=yes; break; fi
   sleep 2
 done
 docker ps --filter "name=$CONTAINER" --format '{{.Names}} | {{.Status}} | {{.Ports}}'
 docker image prune -f >/dev/null
+if [ "$healthy" != yes ]; then
+  echo "The container did not become healthy. Last log lines:" >&2
+  docker logs --tail 30 "$CONTAINER" >&2 || true
+  exit 1
+fi
