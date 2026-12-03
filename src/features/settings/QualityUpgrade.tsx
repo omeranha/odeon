@@ -51,8 +51,9 @@ export function QualityUpgrade() {
   return (
     <div>
       <p className="mb-3 text-sm text-subdued">
-        {data.auto.everyMinutes > 0 ? t('accountSettings.qualityIntroAuto', { interval: data.auto.everyMinutes === 60 ? t('accountSettings.everyHour') : t('accountSettings.everyMinutes', { minutes: data.auto.everyMinutes }) }) : t('accountSettings.qualityIntroManual')}
+        {data.auto.at ? t('accountSettings.qualityIntroAuto', { time: data.auto.at }) : t('accountSettings.qualityIntroManual')}
       </p>
+      {data.auto.nextRunAt && <p className="mb-3 text-sm text-subdued">{t('accountSettings.nextAutoRun', { date: new Date(data.auto.nextRunAt).toLocaleString(locale) })}</p>}
       {data.auto.lastRunAt && <p className="mb-3 text-sm text-subdued">{t('accountSettings.lastAutoRun', { date: new Date(data.auto.lastRunAt).toLocaleString(locale) })}</p>}
       {data.error && <p className="mb-3 rounded bg-danger/15 px-3 py-2 text-sm">{data.error}</p>}
       {data.upgradedEver > 0 && <p className="mb-3 text-sm text-subdued">{t('accountSettings.upgradedSoFar', { songs: songs(data.upgradedEver) })}</p>}

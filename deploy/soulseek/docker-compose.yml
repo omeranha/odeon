@@ -20,10 +20,14 @@ services:
     restart: unless-stopped
     environment:
       SLSKD_REMOTE_CONFIGURATION: "false"
+      # Connected to Soulseek all day, slskd answers the network's searches and keeps a CPU core busy. Odeon connects it for its
+      # nightly quality check and disconnects it afterwards (and when Odeon starts), so it starts disconnected. This needs the
+      # Administrator role on the API key below: slskd refuses to connect or disconnect for anything lower.
+      SLSKD_NO_CONNECT: "true"
       SLSKD_SLSK_USERNAME: ${SLSKD_SLSK_USERNAME}
       SLSKD_SLSK_PASSWORD: ${SLSKD_SLSK_PASSWORD}
       SLSKD_SLSK_LISTEN_PORT: "50300"
-      SLSKD_API_KEY: "role=ReadWrite;cidr=0.0.0.0/0,::/0;${SLSKD_API_KEY}"
+      SLSKD_API_KEY: "role=Administrator;cidr=0.0.0.0/0,::/0;${SLSKD_API_KEY}"
       SLSKD_USERNAME: admin
       SLSKD_PASSWORD: ${SLSKD_WEB_PASSWORD}
       SLSKD_DOWNLOADS_DIR: /app/downloads

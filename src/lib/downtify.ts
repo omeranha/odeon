@@ -253,7 +253,7 @@ export interface UpgradeStatus {
   found: UpgradeFound[]
   apply: { total: number; done: number; failed: { title: string; artist: string; reason: string }[] }
   upgradedEver: number
-  auto: { everyMinutes: number; lastRunAt?: number }
+  auto: { at: string | null; nextRunAt?: number; lastRunAt?: number }
   error?: string
 }
 

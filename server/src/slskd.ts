@@ -68,7 +68,48 @@ export function createSlskdClient(config: SlskdConfig) {
     return (text ? JSON.parse(text) : undefined) as T
   }
 
+  // The same state as GET /server, which an API key below Administrator may not read.
+  async function connectionState(): Promise<{ online: boolean }> {
+    const application = await request<{ server?: { isConnected?: boolean; isLoggedIn?: boolean } }>('GET', '/application')
+    return { online: application.server?.isConnected === true && application.server.isLoggedIn === true }
+  }
+
+  const isForbidden = (error: unknown) => error instanceof Error && error.message.endsWith('HTTP 403')
+
+  let warned = false
+  function warnLimitedKey() {
+    if (warned) return
+    warned = true
+    console.warn("slskd's API key can't connect or disconnect it (that needs role=Administrator), so it stays connected to Soulseek all day. See docs/soulseek.md, CPU use.")
+  }
+
   return {
+    // slskd only joins the Soulseek network while Odeon needs it. Connected all day it answers other people's searches and
+    // relays the network's traffic, which keeps a CPU core busy. Its server endpoints need an API key with the Administrator
+    // role; with a lower one they answer 403 and slskd just stays connected, which is how it worked before.
+    async connect(timeoutMs = 60_000): Promise<void> {
+      try {
+        await request('PUT', '/server')
+      } catch (error) {
+        if (!isForbidden(error)) throw error
+        if ((await connectionState()).online) return warnLimitedKey()
+        throw new Error("slskd isn't connected to Soulseek, and its API key needs the Administrator role to connect it")
+      }
+      const deadline = Date.now() + timeoutMs
+      while (!(await connectionState()).online) {
+        if (Date.now() > deadline) throw new Error("slskd didn't connect to Soulseek. Check its username and password.")
+        await sleep(1000)
+      }
+    },
+
+    async disconnect(): Promise<void> {
+      try {
+        await request('DELETE', '/server', 'Odeon is done')
+      } catch (error) {
+        if (!isForbidden(error)) throw error
+        warnLimitedKey()
+      }
+    },
     async search(text: string, timeoutMs = 12_000): Promise<SlskdPeer[]> {
       const id = randomUUID()
       await request('POST', '/searches', { id, searchText: text, searchTimeout: timeoutMs, filterResponses: true, minimumResponseFileCount: 1, responseLimit: 150 })

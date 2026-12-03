@@ -34,7 +34,10 @@ services:
       SLSKD_API_KEY: ${SLSKD_API_KEY:-}
       LIBRARY_DIR: ${LIBRARY_DIR:-}
       SLSKD_DIR: /slskd
-      QUALITY_AUTO_MINUTES: ${QUALITY_AUTO_MINUTES:-}
+      QUALITY_AUTO_AT: ${QUALITY_AUTO_AT:-}
+      QUALITY_AUTO_LIMIT: ${QUALITY_AUTO_LIMIT:-}
+      # The automatic upgrade runs at this time of day in this time zone (the container's own is UTC).
+      # TZ: America/Sao_Paulo
       QUALITY_AUTO_USER: ${QUALITY_AUTO_USER:-}
       # Optional: the Alexa skill's ID and the Navidrome user the Echo plays as.
       ALEXA_SKILL_ID: ${ALEXA_SKILL_ID:-}

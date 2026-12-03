@@ -31,6 +31,16 @@ const slskdUrl = optional('SLSKD_URL')
 const slskdApiKey = optional('SLSKD_API_KEY')
 const libraryDir = optional('LIBRARY_DIR')
 
+// "23:00" or "off". The time is in the server's time zone, which in a container is UTC unless TZ is set.
+function autoUpgradeTime(): string | null {
+  if (optional('QUALITY_AUTO_MINUTES')) console.warn('QUALITY_AUTO_MINUTES is no longer used. The upgrade runs once a day; set QUALITY_AUTO_AT (default 23:00, or off).')
+  const value = (optional('QUALITY_AUTO_AT') ?? '23:00').toLowerCase()
+  if (value === 'off') return null
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value)
+  if (!match) throw new Error('QUALITY_AUTO_AT must look like 23:00, or be off')
+  return `${match[1].padStart(2, '0')}:${match[2]}`
+}
+
 export const config = {
   // Plays YouTube Music songs straight from YouTube instead of waiting for Downtify to download them first.
   directStreaming: optional('DIRECT_STREAM')?.toLowerCase() !== 'false',
@@ -39,7 +49,7 @@ export const config = {
   staticDir: optional('STATIC_DIR'),
   dataDir: optional('DATA_DIR'),
   // Swaps a library song's YouTube audio for a verified lossless copy from Soulseek, re-encoded as 256 kbps AAC in the same file.
-  quality: slskdUrl && slskdApiKey && libraryDir ? { slskdUrl: withoutTrailingSlash(slskdUrl), slskdApiKey, slskdDir: optional('SLSKD_DIR') ?? '/slskd', libraryDir, autoMinutes: Number(optional('QUALITY_AUTO_MINUTES') ?? 60) || 0, autoUser: optional('QUALITY_AUTO_USER') ?? 'admin' } : null,
+  quality: slskdUrl && slskdApiKey && libraryDir ? { slskdUrl: withoutTrailingSlash(slskdUrl), slskdApiKey, slskdDir: optional('SLSKD_DIR') ?? '/slskd', libraryDir, autoAt: autoUpgradeTime(), autoLimit: Number(optional('QUALITY_AUTO_LIMIT')) || 100, autoUser: optional('QUALITY_AUTO_USER') ?? 'admin' } : null,
   downtify:
     downtifyUrl && downtifyToken
       ? { url: withoutTrailingSlash(downtifyUrl), token: downtifyToken, adminLogin: downtifyAdminUsername && downtifyAdminPassword ? { username: downtifyAdminUsername, password: downtifyAdminPassword } : undefined }

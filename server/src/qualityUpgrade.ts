@@ -26,7 +26,7 @@ export interface UpgradeStatus {
   found: UpgradeFound[]
   apply: { total: number; done: number; failed: { title: string; artist: string; reason: string }[] }
   upgradedEver: number
-  auto: { everyMinutes: number; lastRunAt?: number }
+  auto: { at: string | null; nextRunAt?: number; lastRunAt?: number }
   error?: string
 }
 
@@ -44,7 +44,9 @@ export interface UpgradeOptions {
   backupDir: string
   storePath: string
   aacBitrate: string
-  autoEveryMs: number
+  // "23:00" in the server's time zone, or null to run only from Settings.
+  autoAt: string | null
+  autoLimit: number
   getAdminAuth: () => Promise<SubsonicAuth | undefined>
 }
 
@@ -57,7 +59,14 @@ const MAX_WEAK_SHARE = 0.1
 const MAX_BAD_SEGMENTS = 1
 const RECHECK_MS = 30 * 24 * 60 * 60 * 1000
 const DEFAULT_LIMIT = 20
-const FIRST_AUTO_RUN_DELAY_MS = 2 * 60 * 1000
+
+function msUntil(time: string, from = new Date()): number {
+  const [hour, minute] = time.split(':').map(Number)
+  const next = new Date(from)
+  next.setHours(hour, minute, 0, 0)
+  if (next <= from) next.setDate(next.getDate() + 1)
+  return next.getTime() - from.getTime()
+}
 
 function run(binary: string, args: string[]): Promise<void> {
   return new Promise((resolvePromise, reject) => {
@@ -93,7 +102,7 @@ export function createQualityUpgrade(downtify: DowntifyClient, slskd: SlskdClien
   let loaded = false
   let staged: Staged[] = []
   let cancelled = false
-  const status: UpgradeStatus = { phase: 'idle', checked: 0, total: 0, found: [], apply: { total: 0, done: 0, failed: [] }, upgradedEver: 0, auto: { everyMinutes: Math.round(options.autoEveryMs / 60_000) } }
+  const status: UpgradeStatus = { phase: 'idle', checked: 0, total: 0, found: [], apply: { total: 0, done: 0, failed: [] }, upgradedEver: 0, auto: { at: options.autoAt } }
 
   async function load() {
     if (loaded) return
@@ -152,18 +161,23 @@ export function createQualityUpgrade(downtify: DowntifyClient, slskd: SlskdClien
         .sort((a, b) => (store.checked[a.file] ?? 0) - (store.checked[b.file] ?? 0))
         .slice(0, limit)
       status.total = tracks.length
-      for (const track of tracks) {
-        if (cancelled) break
-        status.current = `${track.artists[0] ?? ''} - ${track.title}`
-        const result = await checkSong(track).catch(() => undefined)
-        store.checked[track.file] = Date.now()
-        if (result) {
-          staged.push(result)
-          const { stagedPath: _stagedPath, ...visible } = result
-          status.found.push(visible)
+      if (tracks.length > 0) await slskd.connect()
+      try {
+        for (const track of tracks) {
+          if (cancelled) break
+          status.current = `${track.artists[0] ?? ''} - ${track.title}`
+          const result = await checkSong(track).catch(() => undefined)
+          store.checked[track.file] = Date.now()
+          if (result) {
+            staged.push(result)
+            const { stagedPath: _stagedPath, ...visible } = result
+            status.found.push(visible)
+          }
+          status.checked++
+          await save()
         }
-        status.checked++
-        await save()
+      } finally {
+        if (tracks.length > 0) await slskd.disconnect().catch(() => undefined)
       }
       status.phase = 'scanned'
     } catch (error) {
@@ -227,7 +241,7 @@ export function createQualityUpgrade(downtify: DowntifyClient, slskd: SlskdClien
     cancelled = false
     status.auto.lastRunAt = Date.now()
     Object.assign(status, { phase: 'scanning', checked: 0, total: 0, error: undefined, apply: { total: 0, done: 0, failed: [] } })
-    await scan(DEFAULT_LIMIT)
+    await scan(options.autoLimit)
     if (cancelled || staged.length === 0) return
     status.phase = 'applying'
     const auth = await options.getAdminAuth().catch(() => undefined)
@@ -236,12 +250,20 @@ export function createQualityUpgrade(downtify: DowntifyClient, slskd: SlskdClien
 
   return {
     start() {
-      if (options.autoEveryMs <= 0) return
-      const tick = () => void runAutomatically().catch((error) => console.warn(`Automatic quality upgrade failed: ${error instanceof Error ? error.message : error}`))
-      setTimeout(() => {
-        tick()
-        setInterval(tick, options.autoEveryMs).unref()
-      }, Math.min(FIRST_AUTO_RUN_DELAY_MS, options.autoEveryMs)).unref()
+      // slskd may have connected on its own when it started; it only needs to be online while a check runs.
+      void slskd.disconnect().catch(() => undefined)
+      const at = options.autoAt
+      if (!at) return
+      const schedule = () => {
+        const delay = msUntil(at)
+        status.auto.nextRunAt = Date.now() + delay
+        setTimeout(() => {
+          runAutomatically()
+            .catch((error) => console.warn(`Automatic quality upgrade failed: ${error instanceof Error ? error.message : error}`))
+            .finally(schedule)
+        }, delay).unref()
+      }
+      schedule()
     },
 
     async status(): Promise<UpgradeStatus> {

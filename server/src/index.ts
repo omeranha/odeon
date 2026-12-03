@@ -37,7 +37,8 @@ const quality =
         backupDir: join(config.dataDir ?? '/tmp', 'upgrade-backup'),
         storePath: join(config.dataDir ?? '/tmp', 'quality-upgrades.json'),
         aacBitrate: '256k',
-        autoEveryMs: config.quality.autoMinutes * 60_000,
+        autoAt: config.quality.autoAt,
+        autoLimit: config.quality.autoLimit,
         getAdminAuth: async () => {
           const session = await sessionFor(config.quality!.autoUser)
           return session ? { username: session.username, token: session.subsonicToken, salt: session.subsonicSalt } : undefined
@@ -129,7 +130,7 @@ serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`Odeon server listening on port ${info.port}`)
   console.log(`Navidrome: ${config.navidromeUrl}`)
   console.log(`Downtify: ${config.downtify ? config.downtify.url : 'not configured'}`)
-  console.log(`Quality upgrade: ${quality && config.quality ? `on (slskd), ${config.quality.autoMinutes > 0 ? `automatic every ${config.quality.autoMinutes} min` : 'manual only'}` : 'off'}`)
+  console.log(`Quality upgrade: ${quality && config.quality ? `on (slskd), ${config.quality.autoAt ? `automatic daily at ${config.quality.autoAt}` : 'manual only'}` : 'off'}`)
   quality?.start()
   innertube?.warmUp()
   console.log(`Alexa: ${config.alexa ? `skill ${config.alexa.skillId} plays as ${config.alexa.username}, links at ${config.alexa.publicUrl}` : 'not configured'}`)
