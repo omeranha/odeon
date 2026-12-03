@@ -137,7 +137,8 @@ interface TrackListProps {
 export function TrackList({ songs, source, showAlbum = false, showCover = false, showHeader = true, useTrackNumbers = false, groupByDisc = false }: TrackListProps) {
   const t = useT()
   const multipleDiscs = groupByDisc && new Set(songs.map((song) => song.discNumber ?? 1)).size > 1
-  const play = (index: number) => usePlayerStore.getState().playQueue(songs, index, source)
+  // A search result plays alone and what follows is what Autoplay recommends, not the next result, which is often the same song again.
+  const play = (index: number) => usePlayerStore.getState().playQueue(source.type === 'search' ? [songs[index]] : songs, source.type === 'search' ? 0 : index, source)
 
   return (
     <div role="table" className="px-2 md:px-4">

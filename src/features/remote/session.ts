@@ -16,22 +16,35 @@ const MAX_UPCOMING = 200
 // Playback moves the position about a quarter second per update; a bigger jump is a seek or a resumed song.
 const POSITION_JUMP_SECONDS = 3
 
-// Per tab, so two tabs of one browser are two devices instead of fighting over one id.
+function isInstalledApp(): boolean {
+  return window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+}
+
+// Per tab, so two tabs of one browser are two devices instead of fighting over one id. An installed app has a single window and
+// keeps its id across restarts: with a new id each time, the run before lingered on the server as a device of its own
+// ("Safari on iPhone"), and the app showed and controlled its own ghost.
 function tabDeviceId(): string {
   const key = 'odeon-device-id'
-  let id = sessionStorage.getItem(key)
+  const storage = isInstalledApp() ? localStorage : sessionStorage
+  let id = storage.getItem(key)
   if (!id) {
     const bytes = crypto.getRandomValues(new Uint8Array(16))
     id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-    sessionStorage.setItem(key, id)
+    storage.setItem(key, id)
   }
   return id
 }
 
+function systemName(): string {
+  const agent = navigator.userAgent
+  return /iPhone/.test(agent) ? 'iPhone' : /iPad/.test(agent) ? 'iPad' : /Android/.test(agent) ? 'Android' : /Mac/.test(agent) ? 'Mac' : /Windows/.test(agent) ? 'Windows' : /Linux/.test(agent) ? 'Linux' : ''
+}
+
 function deviceName(): string {
+  const system = systemName()
+  if (isInstalledApp()) return system ? t('remote.appOn', { system }) : t('remote.app')
   const agent = navigator.userAgent
   const browser = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : t('remote.browser')
-  const system = /iPhone/.test(agent) ? 'iPhone' : /iPad/.test(agent) ? 'iPad' : /Android/.test(agent) ? 'Android' : /Mac/.test(agent) ? 'Mac' : /Windows/.test(agent) ? 'Windows' : /Linux/.test(agent) ? 'Linux' : ''
   return system ? t('remote.browserOn', { browser, system }) : browser
 }
 
