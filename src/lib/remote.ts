@@ -46,6 +46,15 @@ export interface ReportedState {
   upcoming: RemoteSong[]
 }
 
+// What the account last played, kept by the server after the device that played it has gone.
+export interface LastPlayback {
+  state: Omit<RemoteState, 'ageMs'> & { reportedAt: number }
+  deviceId: string
+  deviceName: string
+  at: number
+  playingElsewhere: boolean
+}
+
 export type RemoteCommand =
   | { type: 'toggle' | 'play' | 'pause' | 'next' | 'previous' | 'shuffle' | 'repeat' }
   | { type: 'seek'; positionMs: number }
@@ -66,6 +75,7 @@ async function call<T>(credentials: SubsonicCredentials, path: string, init: Req
 }
 
 export const remoteApi = {
+  last: (credentials: SubsonicCredentials) => call<LastPlayback | null>(credentials, '/last'),
   devices: (credentials: SubsonicCredentials) => call<RemoteDevice[]>(credentials, '/devices'),
   send: (credentials: SubsonicCredentials, deviceId: string, command: RemoteCommand) => call<void>(credentials, `/devices/${encodeURIComponent(deviceId)}/commands`, { method: 'POST', body: JSON.stringify(command) }),
   report: (credentials: SubsonicCredentials, deviceId: string, name: string, state: ReportedState) => call<{ active: boolean }>(credentials, `/devices/${encodeURIComponent(deviceId)}`, { method: 'PUT', body: JSON.stringify({ name, kind: 'browser', state }), keepalive: true }),

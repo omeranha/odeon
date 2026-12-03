@@ -15,6 +15,9 @@ const DEVICES_OPEN_MS = 2_000
 const MAX_UPCOMING = 200
 // Playback moves the position about a quarter second per update; a bigger jump is a seek or a resumed song.
 const POSITION_JUMP_SECONDS = 3
+// When this device last started or changed what it plays, to tell whether the account has moved on since.
+const PLAYED_AT_KEY = 'odeon-played-at'
+const CONTINUE_CHECK_MS = 3000
 
 function isInstalledApp(): boolean {
   return window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
@@ -130,6 +133,18 @@ export function applyCommand(command: RemoteCommand, credentials: SubsonicCreden
   }
 }
 
+// Opening Odeon on a device that is idle picks up where the account stopped, on whichever device that was: the same song and
+// queue at the same position, paused and ready to play.
+async function continueFromAccount(credentials: SubsonicCredentials, deviceId: string) {
+  const last = await remoteApi.last(credentials).catch(() => null)
+  const player = usePlayerStore.getState()
+  const song = last?.state.song
+  if (!last || !song || last.playingElsewhere || last.deviceId === deviceId || player.isPlaying) return
+  if (last.at <= (Number(localStorage.getItem(PLAYED_AT_KEY)) || 0) || player.queue[player.currentIndex]?.id === song.id) return
+  const songs = last.state.upcoming.length > 0 ? last.state.upcoming : [song]
+  applyCommand({ type: 'transfer', songs, startIndex: 0, positionMs: last.state.positionMs, playing: false }, credentials)
+}
+
 // Keeps this tab in the account's playback session for as long as the app is open.
 export function useRemoteSession() {
   const { username, token, salt } = useCredentials()
@@ -152,6 +167,7 @@ export function useRemoteSession() {
     }
 
     const unsubscribePlayer = usePlayerStore.subscribe((state, previous) => {
+      if (state.playbackId !== previous.playbackId || (state.isPlaying && !previous.isPlaying)) localStorage.setItem(PLAYED_AT_KEY, String(Date.now()))
       if (state.isPlaying !== previous.isPlaying || state.playbackId !== previous.playbackId || state.queue !== previous.queue || state.shuffle !== previous.shuffle || state.repeat !== previous.repeat) scheduleReport()
     })
     const unsubscribeProgress = useProgressStore.subscribe((state, previous) => {
@@ -176,6 +192,15 @@ export function useRemoteSession() {
       }
     }
     void poll()
+
+    let continueTimer: ReturnType<typeof setTimeout> | undefined
+    const scheduleContinue = () => {
+      clearTimeout(continueTimer)
+      continueTimer = setTimeout(() => !stopped && void continueFromAccount(credentials, deviceId), CONTINUE_CHECK_MS)
+    }
+    const continueWhenVisible = () => document.visibilityState === 'visible' && scheduleContinue()
+    document.addEventListener('visibilitychange', continueWhenVisible)
+    scheduleContinue()
 
     let devicesTimer: ReturnType<typeof setTimeout> | undefined
     const refreshDevices = async () => {
@@ -209,6 +234,8 @@ export function useRemoteSession() {
       unsubscribeProgress()
       unsubscribeSession()
       window.removeEventListener('pagehide', leave)
+      document.removeEventListener('visibilitychange', continueWhenVisible)
+      clearTimeout(continueTimer)
       leave()
     }
   }, [username, token, salt])

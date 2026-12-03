@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react'
+import { isOnline, onDisconnect, onReconnect } from '../../lib/connection'
 import type { SubsonicSong } from '../../lib/subsonic/types'
+import { isSongPlayable } from '../downloads/availability'
 import { useGetMusicEnabled } from '../getMusic/hooks'
 import { useCredentials } from '../library/queries'
 import { usePlayerStore } from '../player/playerStore'
 import { useCurrentProfile } from '../profiles/profileStore'
+import { suggestionsFromDevice } from './deviceSongs'
 import { fitToSeeds, interleave, similarSongs, withoutKnown, type SimilarContext } from './similar'
 
 const AUTOPLAY_COUNT = 20
@@ -17,6 +20,12 @@ const SMART_PER_SEED = 15
 const FIT_SEEDS = 10
 
 type PlayerState = ReturnType<typeof usePlayerStore.getState>
+
+// Offline, what is left in the queue may all be songs that cannot play, which is the same as the queue being over.
+function reachedEnd(state: PlayerState): boolean {
+  const after = state.queue.slice(state.currentIndex + 1)
+  return after.length === 0 || (!isOnline() && after.every((song) => !isSongPlayable(song.id)))
+}
 
 function sample<T>(items: T[], count: number): T[] {
   const pool = [...items]
@@ -41,9 +50,12 @@ function rankBySharedSeeds(lists: SubsonicSong[][]): SubsonicSong[] {
 }
 
 async function autoplaySongs(context: SimilarContext, state: PlayerState): Promise<SubsonicSong[]> {
+  if (!isOnline()) return suggestionsFromDevice(state.queue, state.history)
   const seeds = state.queue.slice(-AUTOPLAY_SEEDS).reverse()
   const lists = await Promise.all(seeds.map((seed) => similarSongs(context, seed, AUTOPLAY_COUNT).catch(() => [])))
   const fitting = await fitToSeeds(context.credentials, state.queue.slice(-FIT_SEEDS), withoutKnown(interleave(lists), state.queue))
+  // The connection can drop while the requests are out, which leaves nothing to suggest.
+  if (fitting.length === 0 && !isOnline()) return suggestionsFromDevice(state.queue, state.history)
   return fitting.slice(0, AUTOPLAY_COUNT).map((song) => ({ ...song, suggested: 'autoplay' as const }))
 }
 
@@ -73,7 +85,7 @@ export function useQueueSuggestions() {
 
     const check = (state: PlayerState) => {
       const current = state.queue[state.currentIndex]
-      if (options.current.autoplay && current && state.repeat === 'off' && state.currentIndex === state.queue.length - 1) {
+      if (options.current.autoplay && current && state.repeat === 'off' && reachedEnd(state)) {
         const key = `autoplay\n${current.id}\n${state.queue.length}`
         if (!attempted.has(key)) {
           attempted.add(key)
@@ -100,11 +112,20 @@ export function useQueueSuggestions() {
       })
     }
 
+    // A queue that ran out of suggestions while the connection changed gets another try: from the device when it drops,
+    // from the server when it returns.
+    const retry = () => {
+      attempted.clear()
+      check(usePlayerStore.getState())
+    }
+    const stopWatchingConnection = [onDisconnect(retry), onReconnect(retry)]
+
     check(usePlayerStore.getState())
     const unsubscribe = usePlayerStore.subscribe(check)
     return () => {
       disposed = true
       unsubscribe()
+      stopWatchingConnection.forEach((stop) => stop())
     }
   }, [])
 }

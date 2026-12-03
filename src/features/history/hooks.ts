@@ -17,14 +17,15 @@ const PLAYS_SHOWN = 100
 const SEARCH_SETTLE_MS = 1500
 const MIN_SEARCH_LENGTH = 2
 
+// Searches and plays are kept on the server, so what another device added shows up when this one is opened again.
 export function useRecentPlays() {
   const credentials = useCredentials()
-  return useQuery({ queryKey: historyKeys.plays, queryFn: () => activityApi.plays(credentials, PLAYS_SHOWN), retry: false })
+  return useQuery({ queryKey: historyKeys.plays, queryFn: () => activityApi.plays(credentials, PLAYS_SHOWN), retry: false, staleTime: 0, refetchOnWindowFocus: true })
 }
 
 export function useRecentSearches() {
   const credentials = useCredentials()
-  return useQuery({ queryKey: historyKeys.searches, queryFn: () => activityApi.searches(credentials), retry: false })
+  return useQuery({ queryKey: historyKeys.searches, queryFn: () => activityApi.searches(credentials), retry: false, staleTime: 0, refetchOnWindowFocus: true })
 }
 
 export function useListeningUsage() {

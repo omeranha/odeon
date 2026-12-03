@@ -1,5 +1,8 @@
+import { join } from 'node:path'
 import { Hono, type Context } from 'hono'
 import { requestAuth, requireNavidromeUser } from './auth.ts'
+import { config } from './config.ts'
+import { createJsonStore } from './jsonStore.ts'
 import type { SubsonicAuth } from './navidrome.ts'
 
 // One playback session per account, shared by the user's devices (browsers, phones, the Android app). Every device
@@ -15,6 +18,8 @@ const MAX_QUEUE_SONGS = 500
 const MAX_UPCOMING = 200
 const TRANSFER_GRACE_MS = 15_000
 const POLL_WAIT_MS = 25_000
+// Playing devices report every 15 seconds, so the position of one that vanished is known to about that.
+const HEARTBEAT_GAP_MS = 20_000
 const COMMAND_TYPES = new Set(['toggle', 'play', 'pause', 'next', 'previous', 'seek', 'jump', 'shuffle', 'repeat', 'playQueue', 'transfer'])
 
 export interface RemoteSong {
@@ -63,6 +68,28 @@ interface Session {
 
 const sessions = new Map<string, Session>()
 
+// Where the account's music was left, so a device that opens later can carry on from there. It outlives the devices and restarts.
+interface LastPlayback {
+  state: RemoteState
+  deviceId: string
+  deviceName: string
+  at: number
+}
+
+const lastStore = createJsonStore<Record<string, LastPlayback>>(config.dataDir ? join(config.dataDir, 'last-playback.json') : undefined, {})
+
+// A device that only restored an old queue when it opened must not replace what the account last played, so only a device that
+// is playing, just stopped, or is the one the session follows is remembered.
+function rememberPlayback(username: string, device: Device, stopped = false) {
+  const state = device.state
+  if (!state?.song) return
+  const advanced = stopped && state.playing ? Math.min(Date.now() - state.reportedAt, HEARTBEAT_GAP_MS) : 0
+  const remembered: RemoteState = { ...state, playing: false, positionMs: state.positionMs + advanced }
+  lastStore.update((all) => {
+    all[username.toLowerCase()] = { state: remembered, deviceId: device.id, deviceName: device.name, at: Date.now() }
+  })
+}
+
 const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined)
 const number = (value: unknown, max: number): number | undefined => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.min(value, max) : undefined)
 
@@ -110,6 +137,10 @@ export function renameRemoteSession(oldName: string, newName: string) {
   if (!session || from === newName.toLowerCase()) return
   sessions.delete(from)
   sessions.set(newName.toLowerCase(), session)
+  lastStore.update((all) => {
+    if (all[from]) all[newName.toLowerCase()] = all[from]
+    delete all[from]
+  })
 }
 function usernameOf(c: Context): string {
   return (requestAuth(c) as SubsonicAuth).username
@@ -186,6 +217,7 @@ export function remoteRoutes() {
     device.pendingTransfer = undefined
     // Only a change to playing claims the session: a stale "playing" heartbeat sent before a pause arrived must not.
     const startedPlaying = state.playing === true && !device.reportedPlaying
+    const justStopped = state.playing !== true && device.reportedPlaying === true
     device.reportedPlaying = state.playing === true
     device.state = {
       song: reportedSong ?? null,
@@ -198,6 +230,7 @@ export function remoteRoutes() {
       reportedAt: Date.now(),
     }
     if (startedPlaying) claim(session, device)
+    if (state.playing === true || justStopped || session.activeId === device.id) rememberPlayback(usernameOf(c), device)
     return c.json({ active: session.activeId === device.id })
   })
 
@@ -225,11 +258,24 @@ export function remoteRoutes() {
 
   app.delete('/devices/:id', (c) => {
     const found = deviceFor(c, false)
-    if (found) forget(found.session, found.device)
+    if (found) {
+      if (found.device.reportedPlaying || found.session.activeId === found.device.id) rememberPlayback(usernameOf(c), found.device, true)
+      forget(found.session, found.device)
+    }
     return c.body(null, 204)
   })
 
   // ---- Used to see and control the session.
+
+  app.get('/last', async (c) => {
+    await lastStore.ready
+    const username = usernameOf(c)
+    const last = lastStore.get()[username.toLowerCase()]
+    if (!last) return c.json(null)
+    const session = sessionOf(username)
+    const playingElsewhere = [...session.devices.values()].some((device) => online(device) && device.state?.playing)
+    return c.json({ ...last, playingElsewhere })
+  })
 
   app.get('/devices', (c) => {
     const session = sessionOf(usernameOf(c))
