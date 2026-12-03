@@ -23,13 +23,23 @@ The setup script sets "Leave slskd files in place" to off. Downtify then copies 
 
 ## Better quality
 
-Every hour the server runs this on its own (`QUALITY_AUTO_MINUTES`, default 60, `0` for manual only). Each run takes up to 20 songs not checked in the last 30 days, searches Soulseek for each, keeps FLAC files whose length is within 2 s and whose name matches the title and artist, downloads up to three, and compares each with the current file by audio fingerprint. A copy that differs in more than one short stretch (a censored word, for example) is rejected. Verified copies replace the audio right away, and Navidrome is asked to rescan as `QUALITY_AUTO_USER` (a Navidrome administrator, default `admin`). Settings, Better quality does the same check on demand, lists the verified copies with their match percentage and waits for your confirmation.
+Once a day, at 23:00, the server runs this on its own (`QUALITY_AUTO_AT`, `off` for manual only). The time is in the server's time zone, which in a container is UTC unless you set `TZ` (for example `TZ=America/Sao_Paulo`). Each run takes up to 100 songs (`QUALITY_AUTO_LIMIT`) not checked in the last 30 days, searches Soulseek for each, keeps FLAC files whose length is within 2 s and whose name matches the title and artist, downloads up to three, and compares each with the current file by audio fingerprint. A copy that differs in more than one short stretch (a censored word, for example) is rejected. Verified copies replace the audio right away, and Navidrome is asked to rescan as `QUALITY_AUTO_USER` (a Navidrome administrator, default `admin`). Settings, Better quality does the same check on demand, lists the verified copies with their match percentage and waits for your confirmation.
 
 Upgrading converts the FLAC to 256 kbps AAC and takes the tags, lyrics and cover art from the existing file. The file keeps its name and `.m4a` extension, so Navidrome keeps the song's ID, likes and playlist entries. Changing the extension would not: in a test, a song replaced by a `.flac` came back as a new song without its like or playlist entry. The previous file is kept under `upgrade-backup/` in Odeon's data folder. Songs checked without a result are not searched again for 30 days.
 
 Devices that saved a song for offline listening compare it with Navidrome's current file size when the app opens (at most every 30 minutes) and download the song again if it changed.
 
 The fingerprint thresholds were set from three real pairs and a synthetic test, and have not been tuned on many songs. Automatic runs apply without review, so look at the backup folder if a song sounds wrong.
+
+## CPU use
+
+slskd is only connected to Soulseek while a check runs. Connected all day, it answers other users' searches and relays the network's traffic, which kept a CPU core busy even though it shares nothing. Odeon connects it when a check starts (from the schedule or from Settings), disconnects it when the check ends, and disconnects it again whenever Odeon starts, so a slskd that connected by itself goes quiet. The compose file sets `SLSKD_NO_CONNECT` so slskd also starts disconnected. The container keeps running, so there is no start-up wait.
+
+This needs the API key to have the **Administrator** role (`role=Administrator` in `SLSKD_API_KEY`, as in the example compose file). slskd refuses to connect or disconnect it for `role=ReadWrite`, which is enough for everything else Odeon and Downtify do. With a ReadWrite key Odeon logs a warning once and checks keep working, but slskd stays connected all day. Do not set `SLSKD_NO_CONNECT` with a ReadWrite key, because nothing could connect slskd for the nightly check.
+
+An Administrator key can also change slskd's settings, so keep the API port off the internet. The compose file only publishes the web page on 127.0.0.1 and slskd is reached over the private Docker network.
+
+The catch: Downtify's Soulseek fallback (the last source it tries, after YouTube Music and YouTube) only works while slskd is connected, so outside a check it fails and the song is simply not found from Soulseek. To use Soulseek as a fallback all day, remove `SLSKD_NO_CONNECT` and accept the CPU use, or turn the fallback off with `node scripts/setup-soulseek.mjs --off`.
 
 ## Reliability
 

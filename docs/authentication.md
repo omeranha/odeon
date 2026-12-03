@@ -31,4 +31,4 @@ Several accounts can be saved on one device and switched from the "Who's listeni
 
 ## Remote control
 
-The Android app reports what it plays to `/api/remote` and long-polls for commands. Odeon on the same account's other devices shows it under the devices button in the player and can pause, skip, seek, jump in the queue or send its own queue there.
+The Android app reports what it plays to `/api/remote` and long-polls for commands. The server also keeps where the account last stopped (`last-playback.json` in the data folder, `GET /api/remote/last`), so a device that opens while nothing plays can continue from there. An installed web app keeps one device id across restarts; browser tabs get an id each. Odeon on the same account's other devices shows it under the devices button in the player and can pause, skip, seek, jump in the queue or send its own queue there.

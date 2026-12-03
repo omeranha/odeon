@@ -11,8 +11,8 @@ Odeon can also add music to your library through [Downtify](https://github.com/h
 - Browse, search, Liked Songs, editable playlists, queue with shuffle and repeat, lock-screen controls.
 - Synced lyrics, a 10-band equalizer and offline downloads. Songs are kept on the device automatically from the moment they start playing, and the next song in the queue is saved ahead (1 GB by default, adjustable in Settings), so replaying them starts at once and a dropped connection doesn't cut them off. Offline, playlists and songs stay listed, and the ones that aren't saved on the device are shown as unavailable.
 - English and Brazilian Portuguese, chosen per user in Settings.
-- Per-user history: songs played, recent searches and listening time per month. Songs from YouTube Music can be liked without adding them to the library.
-- Search that shows your library and YouTube Music in one list, with remixes, covers and karaoke set aside behind one button. Paste a Spotify, YouTube Music, Deezer or SoundCloud link to open it.
+- Per-user history: songs played, recent searches and listening time per month, kept on the server so every device sees the same ones. A device that opens while nothing is playing picks up the queue and position where the account stopped. Songs from YouTube Music can be liked without adding them to the library.
+- Search that shows your library and YouTube Music in one list, with remixes, covers and karaoke set aside behind one button. Playlists and artists from YouTube Music show up in search too, and playlists can be imported. The browser tab shows the song that is playing and its playlist. Paste a Spotify, YouTube Music, Deezer or SoundCloud link to open it.
 - Always the original audio, with the codec and bitrate shown next to each artist name.
 - Similar songs, autoplay when the queue ends, and smart shuffle. Suggestions are filtered by language, year and genre.
 - Get music: download songs through Downtify, import Spotify, YouTube Music and Deezer playlists. Spotify tracks are matched to the exact YouTube Music recording (same version and explicit flag, length within 3 s).
@@ -78,7 +78,8 @@ Mount Downtify's `/downloads` on a folder inside the library Navidrome scans.
 | `SLSKD_URL`, `SLSKD_API_KEY` | no | slskd as seen from the container, e.g. `http://slskd:5030`, and its API key. With `LIBRARY_DIR` and `SLSKD_DIR`, turns on Settings, Better quality |
 | `LIBRARY_DIR` | with `SLSKD_URL` | Downtify's downloads folder as mounted in this container (read and write), e.g. `/library` |
 | `SLSKD_DIR` | no | slskd's download folder as mounted in this container (default `/slskd`) |
-| `QUALITY_AUTO_MINUTES` | no | How often the server upgrades library songs from Soulseek by itself (default `60`, `0` for Settings only) |
+| `QUALITY_AUTO_AT` | no | The time of day the server upgrades library songs from Soulseek by itself, in its time zone (default `23:00`, `off` for Settings only). Set `TZ` on the container so it is your local time |
+| `QUALITY_AUTO_LIMIT` | no | How many songs each automatic run checks (default `100`) |
 | `QUALITY_AUTO_USER` | no | The Navidrome administrator used to ask for a rescan after an automatic upgrade (default `admin`) |
 | `DIRECT_STREAM` | no | Set to `false` to stop streaming YouTube Music songs straight from YouTube |
 | `ALEXA_SKILL_ID` | no | The Alexa skill's ID. With `ALEXA_USERNAME`, turns on the Alexa skill |

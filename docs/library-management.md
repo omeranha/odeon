@@ -28,7 +28,7 @@ Remove those two lines to go back to stock Downtify. The client definitions in `
 
 ## Playlist import
 
-Pasting a Spotify, YouTube Music or Deezer playlist (or album) link offers "Import as playlist". The backend creates the playlist in Navidrome under the caller's account, adds songs already in the library, has Downtify download the rest, and adds each one as Navidrome imports it, keeping the source order. Imports run on the server, so they continue when the app is closed. They are kept in memory: restarting the backend stops unfinished imports, but songs already added stay in the playlist.
+Search lists playlists from YouTube Music under the library's own playlists, in All and in Playlists. Opening one shows its songs and the same import button. YouTube Music artists are listed the same way, in All and in Artists, except those already in the library. Opening one shows the songs by that artist from the YouTube Music song search, which is about 20 results, because Downtify cannot read an artist's page. The server queries YouTube Music's public search without an account and keeps each result list for 10 minutes. Pasting a Spotify, YouTube Music or Deezer playlist (or album) link offers "Import as playlist". The backend creates the playlist in Navidrome under the caller's account, adds songs already in the library, has Downtify download the rest, and adds each one as Navidrome imports it, keeping the source order. Imports run on the server, so they continue when the app is closed. They are kept in memory: restarting the backend stops unfinished imports, but songs already added stay in the playlist.
 
 ## Explicit versions
 
