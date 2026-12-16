@@ -11,6 +11,7 @@ import { MiniPlayer } from '../features/player/MiniPlayer'
 import { PlayerBar } from '../features/player/PlayerBar'
 import { QueuePanel } from '../features/player/QueuePanel'
 import { useTransport } from '../features/player/transport'
+import { useDocumentTitle } from '../features/player/useDocumentTitle'
 import { useSpacebarToggle } from '../features/player/useSpacebarToggle'
 import { AddToPlaylistDialog } from '../features/playlists/AddToPlaylistDialog'
 import { DevicePicker } from '../features/remote/RemoteDevices'
@@ -38,6 +39,7 @@ export function AppLayout() {
   useActivityTracking()
   useSyncExternalLikes()
   const transport = useTransport()
+  useDocumentTitle(transport)
   const hasSong = Boolean(transport.song)
   useSpacebarToggle(transport.togglePlay, hasSong)
   const mainRef = useRef<HTMLElement>(null)
