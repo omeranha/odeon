@@ -5,6 +5,7 @@ import type { AudioCodec, Innertube } from './innertube.ts'
 import type { QualityUpgrade } from './qualityUpgrade.ts'
 import type { ExplicitRefresh } from './explicitRefresh.ts'
 import { ImportError, type PlaylistImporter } from './playlistImport.ts'
+import type { CatalogSearch } from './catalogSearch.ts'
 import { navidrome } from './navidrome.ts'
 
 const MAX_SONGS_PER_REQUEST = 200
@@ -45,7 +46,7 @@ function handleError(c: Context, error: unknown) {
   return c.json({ error: 'Downtify request failed' }, 502)
 }
 
-export function downtifyRoutes(client: DowntifyClient | null, importer: PlaylistImporter | null, refresher: ExplicitRefresh | null, quality: QualityUpgrade | null = null, innertube: Innertube | null = null) {
+export function downtifyRoutes(client: DowntifyClient | null, importer: PlaylistImporter | null, refresher: ExplicitRefresh | null, quality: QualityUpgrade | null = null, innertube: Innertube | null = null, catalogSearch: CatalogSearch | null = null) {
   const app = new Hono()
 
   app.get('/status', (c) => c.json({ enabled: client !== null }))
@@ -65,6 +66,20 @@ export function downtifyRoutes(client: DowntifyClient | null, importer: Playlist
       return handleError(c, error)
     }
   })
+
+  for (const kind of ['playlists', 'artists'] as const) {
+    app.get(`/${kind}`, async (c) => {
+      const query = (c.req.query('q') ?? '').trim()
+      if (query.length < 2 || query.length > 200) return c.json({ error: 'Search text must be between 2 and 200 characters' }, 400)
+      if (!catalogSearch) return c.json({ error: 'Catalog search is not available' }, 503)
+      try {
+        return c.json({ [kind]: await catalogSearch[kind](query) })
+      } catch (error) {
+        console.error(`Catalog ${kind} search failed:`, error instanceof Error ? error.message : error)
+        return c.json({ error: 'Search failed' }, 502)
+      }
+    })
+  }
 
   app.get('/similar', async (c) => {
     const title = (c.req.query('title') ?? '').trim()

@@ -24,6 +24,22 @@ export interface ResolvedLink {
   tracks: CatalogTrack[]
 }
 
+export interface CatalogPlaylist {
+  id: string
+  title: string
+  subtitle?: string
+  coverUrl?: string
+  url: string
+}
+
+export interface CatalogArtist {
+  id: string
+  name: string
+  subtitle?: string
+  coverUrl?: string
+  url: string
+}
+
 export interface DownloadJob extends CatalogTrack {
   status: 'queued' | 'downloading' | 'done' | 'error'
   progress: number
@@ -69,6 +85,8 @@ export function isMusicLink(text: string): boolean {
 
 export const downtifyApi = {
   search: (credentials: SubsonicCredentials, query: string, signal?: AbortSignal) => call<{ tracks: CatalogTrack[] }>(credentials, `/search?q=${encodeURIComponent(query)}`, { signal }).then((result) => result.tracks),
+  searchPlaylists: (credentials: SubsonicCredentials, query: string, signal?: AbortSignal) => call<{ playlists: CatalogPlaylist[] }>(credentials, `/playlists?q=${encodeURIComponent(query)}`, { signal }).then((result) => result.playlists),
+  searchArtists: (credentials: SubsonicCredentials, query: string, signal?: AbortSignal) => call<{ artists: CatalogArtist[] }>(credentials, `/artists?q=${encodeURIComponent(query)}`, { signal }).then((result) => result.artists),
   similar: (credentials: SubsonicCredentials, track: { title: string; artist?: string }, limit: number, signal?: AbortSignal) =>
     call<{ tracks: CatalogTrack[] }>(credentials, `/similar?${new URLSearchParams({ title: track.title, limit: String(limit), ...(track.artist ? { artist: track.artist } : {}) })}`, { signal }).then((result) => result.tracks),
   resolve: (credentials: SubsonicCredentials, url: string, signal?: AbortSignal) => call<ResolvedLink>(credentials, `/resolve?url=${encodeURIComponent(url)}`, { signal }),

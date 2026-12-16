@@ -8,6 +8,7 @@ import { accountRoutes } from './accountRoutes.ts'
 import { activityRoutes } from './activity.ts'
 import { alexaRoutes, createAlexaParts } from './alexa/routes.ts'
 import { config } from './config.ts'
+import { createCatalogSearch } from './catalogSearch.ts'
 import { createDowntifyClient } from './downtify.ts'
 import { deviceLinkRoutes } from './deviceLink.ts'
 import { downtifyRoutes } from './downtifyRoutes.ts'
@@ -30,6 +31,7 @@ const downtify = config.downtify ? createDowntifyClient(config.downtify) : null
 const importer = downtify ? createPlaylistImporter(downtify, config.dataDir ? join(config.dataDir, 'imports.json') : undefined) : null
 const explicitRefresh = downtify ? createExplicitRefresh(downtify) : null
 const innertube = downtify && config.directStreaming ? createInnertube() : null
+const catalogSearch = downtify ? createCatalogSearch() : null
 const quality =
   downtify && config.quality
     ? createQualityUpgrade(downtify, createSlskdClient({ url: config.quality.slskdUrl, apiKey: config.quality.slskdApiKey, downloadsDir: config.quality.slskdDir }), {
@@ -53,7 +55,7 @@ app.use('*', guard)
 app.use('*', securityHeaders)
 
 app.use('/api/*', bodyLimit({ maxSize: 512 * 1024 }))
-app.route('/api/downtify', downtifyRoutes(downtify, importer, explicitRefresh, quality, innertube))
+app.route('/api/downtify', downtifyRoutes(downtify, importer, explicitRefresh, quality, innertube, catalogSearch))
 app.route('/api/remote', remoteRoutes())
 app.route('/api/activity', activityRoutes())
 app.route('/api/liked-songs', likedSongsRoutes())

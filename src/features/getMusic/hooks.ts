@@ -10,6 +10,8 @@ const LIBRARY_REFRESH_DELAY_MS = 5000
 export const getMusicKeys = {
   status: ['getMusic', 'status'] as const,
   search: (query: string) => ['getMusic', 'search', query] as const,
+  playlists: (query: string) => ['getMusic', 'playlists', query] as const,
+  artists: (query: string) => ['getMusic', 'artists', query] as const,
   resolve: (url: string) => ['getMusic', 'resolve', url] as const,
   queue: ['getMusic', 'queue'] as const,
 }
@@ -26,6 +28,33 @@ export function useCatalogSearch(query: string, enabled = true) {
   const search = useQuery({ queryKey: getMusicKeys.search(trimmed), queryFn: ({ signal }) => downtifyApi.search(credentials, trimmed, signal), enabled: enabled && !link && trimmed.length >= 2, staleTime: 10 * 60 * 1000, retry: false })
   const resolve = useQuery({ queryKey: getMusicKeys.resolve(trimmed), queryFn: ({ signal }) => downtifyApi.resolve(credentials, trimmed, signal), enabled: enabled && link, staleTime: 10 * 60 * 1000, retry: false })
   return link ? { link: true as const, ...resolve } : { link: false as const, ...search }
+}
+
+export function usePlaylistCatalogSearch(query: string, enabled: boolean) {
+  const credentials = useCredentials()
+  const trimmed = query.trim()
+  return useQuery({ queryKey: getMusicKeys.playlists(trimmed), queryFn: ({ signal }) => downtifyApi.searchPlaylists(credentials, trimmed, signal), enabled: enabled && trimmed.length >= 2, staleTime: 10 * 60 * 1000, retry: false })
+}
+
+export function useArtistCatalogSearch(query: string, enabled: boolean) {
+  const credentials = useCredentials()
+  const trimmed = query.trim()
+  return useQuery({ queryKey: getMusicKeys.artists(trimmed), queryFn: ({ signal }) => downtifyApi.searchArtists(credentials, trimmed, signal), enabled: enabled && trimmed.length >= 2, staleTime: 10 * 60 * 1000, retry: false })
+}
+
+const normalizeName = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+
+// YouTube Music's artist page can't be read through Downtify, so an artist's songs are the song search for the name, kept to that artist.
+export function useArtistSongs(name: string) {
+  const credentials = useCredentials()
+  const wanted = normalizeName(name)
+  return useQuery({
+    queryKey: getMusicKeys.search(name.trim()),
+    queryFn: ({ signal }) => downtifyApi.search(credentials, name.trim(), signal),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+    select: (tracks) => tracks.filter((track) => track.artists.some((artist) => normalizeName(artist) === wanted)),
+  })
 }
 
 export function useRequestDownload() {

@@ -36,7 +36,7 @@ export function LikedSongsArtwork({ className }: { className?: string }) {
   )
 }
 
-function CardShell({ to, fluid, artwork, title, subtitle, playButton, disabled = false }: { to: string; fluid?: boolean; artwork: ReactNode; title: string; subtitle?: string; playButton?: ReactNode; disabled?: boolean }) {
+export function CardShell({ to, fluid, artwork, title, subtitle, playButton, disabled = false }: { to: string; fluid?: boolean; artwork: ReactNode; title: string; subtitle?: string; playButton?: ReactNode; disabled?: boolean }) {
   const t = useT()
   const className = clsx('group block rounded-md p-2 transition-colors md:p-3', fluid ? 'w-full' : 'w-36 shrink-0 md:w-44')
   const content = (

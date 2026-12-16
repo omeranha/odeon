@@ -12,7 +12,7 @@ import { ProgressRing } from '../downloads/DownloadButton'
 import { CoverArt } from '../library/cards'
 import { useCredentials } from '../library/queries'
 import { usePlayerStore } from '../player/playerStore'
-import { useCatalogSearch, useJobsById, useRequestDownload } from './hooks'
+import { useArtistSongs, useCatalogSearch, useJobsById, useRequestDownload } from './hooks'
 import { useStartImport } from './imports'
 
 function usePlayCatalog() {
@@ -42,7 +42,7 @@ export function CatalogResults({ query }: { query: string }) {
           {t('getMusic.viewDownloads')}
         </Link>
       </div>
-      {result.link ? <LinkResult link={result.data} url={query.trim()} jobs={jobs} /> : <TrackRows tracks={result.data} jobs={jobs} sourceName="YouTube Music" />}
+      {result.link ? result.data.kind === 'artist' ? <ArtistResult link={result.data} jobs={jobs} /> : <LinkResult link={result.data} url={query.trim()} jobs={jobs} /> : <TrackRows tracks={result.data} jobs={jobs} sourceName="YouTube Music" />}
     </div>
   )
 }
@@ -110,6 +110,39 @@ function LinkResult({ link, url, jobs }: { link: ResolvedLink; url: string; jobs
         </div>
       </div>
       <TrackRows tracks={link.tracks} jobs={jobs} sourceName={link.name} numbered />
+    </>
+  )
+}
+
+function ArtistResult({ link, jobs }: { link: ResolvedLink; jobs: Map<string, DownloadJob> }) {
+  const t = useT()
+  const songs = useArtistSongs(link.name)
+  const request = useRequestDownload()
+  const [requesting, setRequesting] = useState(false)
+  const tracks = songs.data ?? []
+  const pending = tracks.filter((track) => !jobs.has(track.id))
+
+  async function requestAll() {
+    setRequesting(true)
+    await request(pending)
+    setRequesting(false)
+  }
+
+  return (
+    <>
+      <div className="mb-4 flex items-center gap-4 rounded-lg bg-white/5 p-4">
+        <CoverArt src={link.coverUrl} size={300} kind="artist" className="size-20 rounded-full md:size-24" />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold tracking-wide text-subdued uppercase">{t('getMusic.kindArtist')}</p>
+          <p className="truncate text-xl font-bold md:text-2xl">{link.name}</p>
+          {tracks.length > 0 && <p className="truncate text-sm text-subdued">{t('common.songs', { count: tracks.length })}</p>}
+        </div>
+        <button type="button" disabled={requesting || pending.length === 0} onClick={() => void requestAll()} className="flex shrink-0 items-center gap-2 rounded-full border border-white/50 px-4 py-2 text-sm font-bold transition hover:scale-105 hover:border-white disabled:pointer-events-none disabled:opacity-50">
+          <CircleArrowDown className="size-4" />
+          <span className="hidden sm:inline">{pending.length === 0 ? t('getMusic.requested') : t('getMusic.getAll')}</span>
+        </button>
+      </div>
+      {songs.isPending ? <LoadingState /> : songs.isError ? <MessageState title={t('getMusic.searchFailed')} message={songs.error instanceof Error ? songs.error.message : t('getMusic.tryAgainSoon')} /> : <TrackRows tracks={tracks} jobs={jobs} sourceName={link.name} />}
     </>
   )
 }

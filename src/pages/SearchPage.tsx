@@ -15,13 +15,14 @@ import { prefetchStream } from '../features/player/prefetch'
 import { useIsSourcePlaying, usePlayRemoteCollection } from '../features/player/playback'
 import { usePlayerStore } from '../features/player/playerStore'
 import { CatalogResults } from '../features/getMusic/CatalogResults'
-import { useCatalogSearch, useGetMusicEnabled } from '../features/getMusic/hooks'
+import { CatalogArtistCard, CatalogPlaylistCard } from '../features/getMusic/CatalogCards'
+import { useArtistCatalogSearch, useCatalogSearch, useGetMusicEnabled, usePlaylistCatalogSearch } from '../features/getMusic/hooks'
 import { useRecentSearches, useRecordSearch } from '../features/history/hooks'
 import { RecentSearches } from '../features/history/RecentSearches'
 import { SimilarSongsSection } from '../features/recommendations/SimilarSongsSection'
 import { mergeSources } from '../features/recommendations/similar'
 import { organizeSearchSongs } from '../features/recommendations/versions'
-import { catalogTrackToSong, isMusicLink } from '../lib/downtify'
+import { catalogTrackToSong, isMusicLink, type CatalogArtist, type CatalogPlaylist } from '../lib/downtify'
 
 type Filter = 'all' | 'songs' | 'artists' | 'albums' | 'playlists'
 
@@ -38,6 +39,10 @@ const filterOptions: { value: Filter; labelKey: MessageKey }[] = [
 ]
 
 const noResults: SearchResults = { artists: [], albums: [], songs: [] }
+const noCatalogPlaylists: CatalogPlaylist[] = []
+const noCatalogArtists: CatalogArtist[] = []
+
+const normalizeName = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
 function useSearchSource() {
   const t = useT()
@@ -66,6 +71,14 @@ export function SearchPage() {
   const catalogTracks = !catalog.link ? catalog.data : undefined
   const catalogSongs = useMemo(() => (catalogTracks ?? []).map((track) => catalogTrackToSong(credentials, track)), [catalogTracks, credentials])
   const catalogPending = getMusicEnabled && !showLink && catalogQuery.trim().length >= 2 && (catalog.isPending || catalogQuery !== query)
+  const wantsCatalogPlaylists = getMusicEnabled && !showLink && (filter === 'all' || filter === 'playlists')
+  const catalogPlaylistSearch = usePlaylistCatalogSearch(catalogQuery, wantsCatalogPlaylists)
+  const catalogPlaylists = catalogPlaylistSearch.data ?? noCatalogPlaylists
+  const catalogPlaylistsPending = wantsCatalogPlaylists && catalogQuery.trim().length >= 2 && (catalogPlaylistSearch.isPending || catalogQuery !== query)
+  const wantsCatalogArtists = getMusicEnabled && !showLink && (filter === 'all' || filter === 'artists')
+  const catalogArtistSearch = useArtistCatalogSearch(catalogQuery, wantsCatalogArtists)
+  const catalogArtists = catalogArtistSearch.data ?? noCatalogArtists
+  const catalogArtistsPending = wantsCatalogArtists && catalogQuery.trim().length >= 2 && (catalogArtistSearch.isPending || catalogQuery !== query)
 
   function handleQueryChange(value: string) {
     navigate(value ? `/search?q=${encodeURIComponent(value)}` : '/search', { replace: true })
@@ -107,7 +120,7 @@ export function SearchPage() {
           ) : isError && !getMusicEnabled ? (
             <MessageState title={t('search.failedTitle')} message={t('search.failedMessage')} />
           ) : (
-            <Results results={library} extraSongs={catalogSongs} extraPending={catalogPending} playlists={matchingPlaylists} filter={filter} query={debouncedQuery} />
+            <Results results={library} extraSongs={catalogSongs} extraPending={catalogPending} playlists={matchingPlaylists} extraPlaylists={catalogPlaylists} extraPlaylistsPending={catalogPlaylistsPending} extraArtists={catalogArtists} extraArtistsPending={catalogArtistsPending} filter={filter} query={debouncedQuery} />
           )}
         </>
       )}
@@ -115,7 +128,7 @@ export function SearchPage() {
   )
 }
 
-function Results({ results, extraSongs, extraPending, playlists, filter, query }: { results: SearchResults; extraSongs: SubsonicSong[]; extraPending: boolean; playlists: SubsonicPlaylist[]; filter: Filter; query: string }) {
+function Results({ results, extraSongs, extraPending, playlists, extraPlaylists, extraPlaylistsPending, extraArtists, extraArtistsPending, filter, query }: { results: SearchResults; extraSongs: SubsonicSong[]; extraPending: boolean; playlists: SubsonicPlaylist[]; extraPlaylists: CatalogPlaylist[]; extraPlaylistsPending: boolean; extraArtists: CatalogArtist[]; extraArtistsPending: boolean; filter: Filter; query: string }) {
   const t = useT()
   const searchSource = useSearchSource()
   const { main: songs, more: otherVersions } = useMemo(() => organizeSearchSongs(mergeSources(results.songs, extraSongs), query), [results.songs, extraSongs, query])
@@ -124,9 +137,13 @@ function Results({ results, extraSongs, extraPending, playlists, filter, query }
     const timer = setTimeout(() => songs.slice(0, 6).filter((song) => song.external).slice(0, PREFETCH_RESULTS).forEach((song) => prefetchStream(song.external?.streamUrl)), PREFETCH_DELAY_MS)
     return () => clearTimeout(timer)
   }, [songs, extraPending])
-  const counts: Record<Filter, number> = { all: songs.length + results.artists.length + results.albums.length + playlists.length, songs: songs.length, artists: results.artists.length, albums: results.albums.length, playlists: playlists.length }
+  const newArtists = useMemo(() => {
+    const known = new Set(results.artists.map((artist) => normalizeName(artist.name)))
+    return extraArtists.filter((artist) => !known.has(normalizeName(artist.name)))
+  }, [results.artists, extraArtists])
+  const counts: Record<Filter, number> = { all: songs.length + results.artists.length + results.albums.length + playlists.length + extraPlaylists.length + newArtists.length, songs: songs.length, artists: results.artists.length + newArtists.length, albums: results.albums.length, playlists: playlists.length + extraPlaylists.length }
   if (counts[filter] === 0) {
-    if (extraPending && (filter === 'all' || filter === 'songs')) return <LoadingState />
+    if ((extraPending && (filter === 'all' || filter === 'songs')) || (extraPlaylistsPending && (filter === 'all' || filter === 'playlists')) || (extraArtistsPending && (filter === 'all' || filter === 'artists'))) return <LoadingState />
     return <MessageState title={t('search.noResultsTitle', { query })} message={t('search.noResultsMessage')} />
   }
 
@@ -138,9 +155,33 @@ function Results({ results, extraSongs, extraPending, playlists, filter, query }
       </>
     )
   }
-  if (filter === 'artists') return <CardGrid>{results.artists.map((artist) => <ArtistCard key={artist.id} artist={artist} fluid />)}</CardGrid>
+  if (filter === 'artists') {
+    return (
+      <>
+        {results.artists.length > 0 && <CardGrid>{results.artists.map((artist) => <ArtistCard key={artist.id} artist={artist} fluid />)}</CardGrid>}
+        {newArtists.length > 0 && (
+          <section className="mt-2">
+            <h2 className="mb-1 px-4 text-xl font-bold md:px-6 md:text-2xl">{t('search.artistsYoutube')}</h2>
+            <CardGrid>{newArtists.map((artist) => <CatalogArtistCard key={artist.id} artist={artist} fluid />)}</CardGrid>
+          </section>
+        )}
+      </>
+    )
+  }
   if (filter === 'albums') return <CardGrid>{results.albums.map((album) => <AlbumCard key={album.id} album={album} fluid />)}</CardGrid>
-  if (filter === 'playlists') return <CardGrid>{playlists.map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} fluid />)}</CardGrid>
+  if (filter === 'playlists') {
+    return (
+      <>
+        {playlists.length > 0 && <CardGrid>{playlists.map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} fluid />)}</CardGrid>}
+        {extraPlaylists.length > 0 && (
+          <section className="mt-2">
+            <h2 className="mb-1 px-4 text-xl font-bold md:px-6 md:text-2xl">{t('search.playlistsYoutube')}</h2>
+            <CardGrid>{extraPlaylists.map((playlist) => <CatalogPlaylistCard key={playlist.id} playlist={playlist} fluid />)}</CardGrid>
+          </section>
+        )}
+      </>
+    )
+  }
 
   return (
     <>
@@ -164,6 +205,13 @@ function Results({ results, extraSongs, extraPending, playlists, filter, query }
           ))}
         </Shelf>
       )}
+      {newArtists.length > 0 && (
+        <Shelf title={t('search.artistsYoutube')}>
+          {newArtists.map((artist) => (
+            <CatalogArtistCard key={artist.id} artist={artist} />
+          ))}
+        </Shelf>
+      )}
       {results.albums.length > 0 && (
         <Shelf title={t('search.albums')}>
           {results.albums.map((album) => (
@@ -175,6 +223,13 @@ function Results({ results, extraSongs, extraPending, playlists, filter, query }
         <Shelf title={t('search.playlists')}>
           {playlists.map((playlist) => (
             <PlaylistCard key={playlist.id} playlist={playlist} />
+          ))}
+        </Shelf>
+      )}
+      {extraPlaylists.length > 0 && (
+        <Shelf title={t('search.playlistsYoutube')}>
+          {extraPlaylists.map((playlist) => (
+            <CatalogPlaylistCard key={playlist.id} playlist={playlist} />
           ))}
         </Shelf>
       )}
