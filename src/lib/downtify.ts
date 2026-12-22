@@ -137,6 +137,7 @@ export interface PlaylistImport {
   failed: number
   pending: number
   running: boolean
+  append: boolean
   startedAt: number
   finishedAt?: number
   error?: string
@@ -150,6 +151,7 @@ export interface FailedImportSong {
 
 export const importApi = {
   start: (credentials: SubsonicCredentials, url: string) => call<PlaylistImport>(credentials, '/imports', { method: 'POST', body: JSON.stringify({ url }) }),
+  addTracks: (credentials: SubsonicCredentials, playlistId: string, songIds: string[]) => call<PlaylistImport>(credentials, '/imports/tracks', { method: 'POST', body: JSON.stringify({ playlistId, songIds }) }),
   list: (credentials: SubsonicCredentials) => call<PlaylistImport[]>(credentials, '/imports'),
   retry: (credentials: SubsonicCredentials, id: string) => call<PlaylistImport>(credentials, `/imports/${encodeURIComponent(id)}/retry`, { method: 'POST' }),
   failures: (credentials: SubsonicCredentials, id: string) => call<FailedImportSong[]>(credentials, `/imports/${encodeURIComponent(id)}/failures`),

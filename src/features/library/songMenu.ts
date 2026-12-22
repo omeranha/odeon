@@ -1,4 +1,4 @@
-import { CircleArrowDown, CircleX, Disc3, Heart, LibraryBig, ListEnd, ListPlus, User } from 'lucide-react'
+import { CircleArrowDown, CircleX, Disc3, Heart, ListEnd, ListPlus, User } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import type { MenuEntry } from '../../components/DropdownMenu'
 import { showToast } from '../../components/toastStore'
@@ -6,7 +6,6 @@ import { useT } from '../../i18n'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { downloadSongs, removeSongDownload } from '../downloads/downloadManager'
 import { useDownloadContext, useSongDownload } from '../downloads/hooks'
-import { useRequestDownload } from '../getMusic/hooks'
 import { usePlayerStore } from '../player/playerStore'
 import { useAddToPlaylistStore } from '../playlists/addToPlaylistStore'
 import { useIsStarred, useToggleSongLike } from './stars'
@@ -20,7 +19,6 @@ export function useSongMenuItems(song: SubsonicSong, extraItems: MenuEntry[] = [
   const download = useSongDownload(song.id)
   const downloadContext = useDownloadContext()
   const downloaded = download !== undefined && download.state !== 'error'
-  const requestDownload = useRequestDownload()
 
   async function handleRemoveDownload() {
     const removed = await removeSongDownload(song.id)
@@ -38,12 +36,12 @@ export function useSongMenuItems(song: SubsonicSong, extraItems: MenuEntry[] = [
 
   const likeEntry: MenuEntry = { label: t(starred ? 'library.removeFromLikedSongs' : 'library.saveToLikedSongs'), icon: Heart, onSelect: () => void toggleSongLike(song, !starred) }
 
-  // Streamed songs aren't in Navidrome yet, so playlists and offline downloads only work after they're added.
+  // Streamed songs aren't in Navidrome yet. Adding one to a playlist has the server download it first; offline downloads aren't offered.
   const external = song.external
   if (external) {
     return [
       likeEntry,
-      { label: t('library.menuAddToLibrary'), icon: LibraryBig, onSelect: () => void requestDownload([{ id: external.catalogId, title: song.title, artists: song.artist ? [song.artist] : [], explicit: false }]) },
+      { label: t('library.menuAddToPlaylist'), icon: ListPlus, onSelect: () => openAddToPlaylist([song]) },
       addToQueue,
     ]
   }

@@ -48,6 +48,7 @@ export function usePlaylistMutations() {
       }
     },
     addSongs: (playlist: SubsonicPlaylist, songIds: string[]) => run(() => updatePlaylist(credentials, playlist.id, { songIdsToAdd: songIds }).then(() => refresh(playlist.id)), t('playlists.addedTo', { name: playlist.name })),
+    removeSongs: (playlist: SubsonicPlaylist, indexes: number[]) => run(() => updatePlaylist(credentials, playlist.id, { songIndexesToRemove: indexes }).then(() => refresh(playlist.id)), t('playlists.removedFrom', { name: playlist.name })),
     removeSong: (playlist: SubsonicPlaylist, index: number) => run(() => updatePlaylist(credentials, playlist.id, { songIndexesToRemove: [index] }).then(() => refresh(playlist.id)), t('playlists.removedFrom', { name: playlist.name })),
     reorder: (playlistId: string, songIds: string[]) => run(() => replacePlaylistSongs(credentials, playlistId, songIds).then(() => refresh(playlistId))),
     updateDetails: (playlistId: string, changes: Pick<PlaylistChanges, 'name' | 'comment' | 'public'>) => run(() => updatePlaylist(credentials, playlistId, changes).then(() => refresh(playlistId))),

@@ -10,8 +10,8 @@ import { formatTime } from '../../lib/format'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { useSongPlayable } from '../downloads/availability'
 import { SongDownloadIndicator } from '../downloads/SongDownloadIndicator'
-import { AddSongButton } from '../getMusic/CatalogResults'
 import { usePlayerStore, type PlaySource } from '../player/playerStore'
+import { AddToPlaylistButton } from '../playlists/AddToPlaylistButton'
 import { SongCover } from './cards'
 import { LikeButton } from './LikeButton'
 import { useSongMenuItems } from './songMenu'
@@ -100,7 +100,7 @@ export function TrackRow({ song, number, showAlbum = false, showCover = false, o
       )}
 
       <div className="flex items-center gap-3 md:gap-4">
-        {song.external && <AddSongButton song={song} />}
+        <AddToPlaylistButton song={song} size={song.external ? 'md' : 'sm'} className={song.external ? undefined : 'hidden md:block md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100'} />
         <LikeButton kind="song" item={song} size="sm" className="hidden md:block md:opacity-0 md:group-hover:opacity-100 md:data-[starred=true]:opacity-100" />
         <span className="hidden w-11 text-right text-sm text-subdued tabular-nums md:block">{formatTime(song.duration ?? 0)}</span>
         <DropdownMenu label={t('library.moreOptionsFor', { title: song.title })} items={menuItems} header={<SongMenuHeader song={song} />} className="md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" />

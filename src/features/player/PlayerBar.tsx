@@ -6,6 +6,7 @@ import { useT } from '../../i18n'
 import type { SubsonicSong } from '../../lib/subsonic/types'
 import { SongCover } from '../library/cards'
 import { LikeButton } from '../library/LikeButton'
+import { AddToPlaylistButton } from '../playlists/AddToPlaylistButton'
 import { PlayingOnLabel, RemoteDevicesButton } from '../remote/RemoteDevices'
 import { PlaybackProgress, TransportControls, VolumeControl } from './controls'
 import { usePlayerStore } from './playerStore'
@@ -64,7 +65,12 @@ function NowPlaying({ song, remoteName }: { song: SubsonicSong; remoteName: stri
         </div>
         {remoteName && <PlayingOnLabel name={remoteName} />}
       </div>
-      {!remoteName && <LikeButton kind="song" item={song} size="sm" className="ml-2" />}
+      {!remoteName && (
+        <>
+          <LikeButton kind="song" item={song} size="sm" className="ml-2" />
+          <AddToPlaylistButton song={song} size="sm" />
+        </>
+      )}
     </div>
   )
 }

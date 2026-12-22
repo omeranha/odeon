@@ -5,7 +5,7 @@ import { showToast } from '../../components/toastStore'
 import { t } from '../../i18n'
 import { DowntifyApiError, importApi, type PlaylistImport } from '../../lib/downtify'
 import { queryKeys, useCredentials } from '../library/queries'
-import { useGetMusicEnabled } from './hooks'
+import { getMusicKeys, useGetMusicEnabled } from './hooks'
 
 export const importsKey = ['getMusic', 'imports'] as const
 
@@ -44,6 +44,23 @@ export function useStartImport() {
       navigate(`/playlist/${started.playlistId}`)
     } catch (error) {
       showToast(error instanceof DowntifyApiError ? error.message : t('getMusic.importFailed'))
+    }
+  }
+}
+
+export function useAddCatalogSongsToPlaylist() {
+  const credentials = useCredentials()
+  const queryClient = useQueryClient()
+  return async (playlistId: string, playlistName: string, catalogIds: string[]): Promise<boolean> => {
+    try {
+      await importApi.addTracks(credentials, playlistId, catalogIds)
+      showToast(t('getMusic.addingToPlaylist', { name: playlistName }))
+      void queryClient.invalidateQueries({ queryKey: importsKey })
+      void queryClient.invalidateQueries({ queryKey: getMusicKeys.queue })
+      return true
+    } catch (error) {
+      showToast(error instanceof DowntifyApiError ? error.message : t('getMusic.addToPlaylistFailed'))
+      return false
     }
   }
 }

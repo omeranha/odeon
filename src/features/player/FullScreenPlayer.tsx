@@ -11,6 +11,7 @@ import { LikeButton } from '../library/LikeButton'
 import { useCoverArtUrl } from '../library/queries'
 import { useSongMenuItems } from '../library/songMenu'
 import { SongMenuHeader } from '../library/SongMenuHeader'
+import { AddToPlaylistButton } from '../playlists/AddToPlaylistButton'
 import { RemoteDevicesButton, PlayingOnLabel } from '../remote/RemoteDevices'
 import { PlaybackProgress, TransportControls } from './controls'
 import { usePlayerStore, type PlaySourceType } from './playerStore'
@@ -79,7 +80,12 @@ function FullScreenView({ song, remoteName }: { song: SubsonicSong; remoteName: 
           </div>
           {remoteName && <PlayingOnLabel name={remoteName} />}
         </div>
-        {!remoteName && <LikeButton kind="song" item={song} size="lg" />}
+        {!remoteName && (
+          <>
+            <AddToPlaylistButton song={song} size="lg" />
+            <LikeButton kind="song" item={song} size="lg" />
+          </>
+        )}
       </div>
 
       <div className="mt-5">

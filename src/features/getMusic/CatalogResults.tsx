@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { AudioLines, Check, CircleAlert, CircleArrowDown, ListPlus, Pause, Play } from 'lucide-react'
+import { AudioLines, Check, CircleArrowDown, ListPlus, Pause, Play } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { LoadingState, MessageState } from '../../components/PageState'
@@ -12,6 +12,7 @@ import { ProgressRing } from '../downloads/DownloadButton'
 import { CoverArt } from '../library/cards'
 import { useCredentials } from '../library/queries'
 import { usePlayerStore } from '../player/playerStore'
+import { AddToPlaylistButton } from '../playlists/AddToPlaylistButton'
 import { useArtistSongs, useCatalogSearch, useJobsById, useRequestDownload } from './hooks'
 import { useStartImport } from './imports'
 
@@ -45,22 +46,6 @@ export function CatalogResults({ query }: { query: string }) {
       {result.link ? result.data.kind === 'artist' ? <ArtistResult link={result.data} jobs={jobs} /> : <LinkResult link={result.data} url={query.trim()} jobs={jobs} /> : <TrackRows tracks={result.data} jobs={jobs} sourceName="YouTube Music" />}
     </div>
   )
-}
-
-export function AddSongButton({ song }: { song: SubsonicSong }) {
-  const catalogId = song.external?.catalogId ?? ''
-  const job = useJobsById().get(catalogId)
-  const request = useRequestDownload()
-  const [requesting, setRequesting] = useState(false)
-  if (!song.external) return null
-
-  async function handleRequest() {
-    setRequesting(true)
-    await request([{ id: catalogId, title: song.title, artists: song.artist ? [song.artist] : [], explicit: Boolean(song.external?.explicit) }])
-    setRequesting(false)
-  }
-
-  return <JobButton job={job} busy={requesting} title={song.title} iconClassName="size-5" onRequest={() => void handleRequest()} />
 }
 
 const kindLabels: Record<string, MessageKey> = { playlist: 'getMusic.kindPlaylist', album: 'getMusic.kindAlbum', track: 'getMusic.kindTrack', artist: 'getMusic.kindArtist' }
@@ -162,16 +147,9 @@ function TrackRows({ tracks, jobs, sourceName, numbered = false }: { tracks: Cat
 
 function TrackRow({ track, job, number, onPlay }: { track: CatalogTrack; job?: DownloadJob; number?: number; onPlay: () => void }) {
   const t = useT()
-  const request = useRequestDownload()
-  const [requesting, setRequesting] = useState(false)
+  const credentials = useCredentials()
   const active = usePlayerStore((state) => state.queue[state.currentIndex]?.external?.catalogId === track.id)
   const playing = usePlayerStore((state) => state.isPlaying) && active
-
-  async function handleRequest() {
-    setRequesting(true)
-    await request([track])
-    setRequesting(false)
-  }
 
   function handleClick() {
     if (window.matchMedia('(pointer: coarse)').matches) onPlay()
@@ -210,30 +188,14 @@ function TrackRow({ track, job, number, onPlay }: { track: CatalogTrack; job?: D
         <p className="truncate text-sm text-subdued">{[track.artists.join(', '), track.album].filter(Boolean).join(' • ')}</p>
       </div>
       {track.duration ? <span className="hidden text-sm text-subdued tabular-nums md:block">{formatTime(track.duration)}</span> : null}
-      <JobButton job={job} busy={requesting} title={track.title} onRequest={() => void handleRequest()} />
+      <JobStatus job={job} song={catalogTrackToSong(credentials, track)} />
     </li>
   )
 }
 
-function JobButton({ job, busy, title, iconClassName = 'size-6', onRequest }: { job?: DownloadJob; busy: boolean; title: string; iconClassName?: string; onRequest: () => void }) {
+function JobStatus({ job, song }: { job?: DownloadJob; song: SubsonicSong }) {
   const t = useT()
-  const stop = (event: { stopPropagation: () => void }) => event.stopPropagation()
-  if (job?.status === 'done') return <Check className={clsx(iconClassName, 'shrink-0 text-accent')} aria-label={t('getMusic.inLibrary')} />
-  if (job?.status === 'queued' || job?.status === 'downloading') return <ProgressRing progress={job.progress / 100} className={clsx(iconClassName, 'shrink-0 text-accent')} />
-  return (
-    <button
-      type="button"
-      aria-label={job?.status === 'error' ? t('getMusic.retryAdding', { title }) : t('getMusic.addToLibraryLabel', { title })}
-      title={job?.status === 'error' ? t('getMusic.retry') : t('getMusic.addToLibrary')}
-      disabled={busy}
-      onClick={(event) => {
-        stop(event)
-        onRequest()
-      }}
-      onDoubleClick={stop}
-      className={clsx('shrink-0 transition hover:scale-105 disabled:opacity-50', job?.status === 'error' ? 'text-danger' : 'text-subdued hover:text-white')}
-    >
-      {job?.status === 'error' ? <CircleAlert className={iconClassName} /> : <CircleArrowDown className={iconClassName} />}
-    </button>
-  )
+  if (job?.status === 'done') return <Check className="size-6 shrink-0 text-accent" aria-label={t('getMusic.inLibrary')} />
+  if (job?.status === 'queued' || job?.status === 'downloading') return <ProgressRing progress={job.progress / 100} className="size-6 shrink-0 text-accent" />
+  return <AddToPlaylistButton song={song} />
 }

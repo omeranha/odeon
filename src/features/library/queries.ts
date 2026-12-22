@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { likedSongsApi } from '../../lib/activity'
 import { coverSizeBucket } from '../../lib/offlineCaches'
 import * as api from '../../lib/subsonic/api'
@@ -76,6 +76,15 @@ export function useExternalLikes() {
 export function usePlaylists() {
   const credentials = useCredentials()
   return useQuery({ queryKey: queryKeys.playlists, queryFn: ({ signal }) => withOfflineFallback(() => api.getPlaylists(credentials, signal), () => offlinePlaylists(credentials.username), { scope: credentials.username, key: snapshotKeys.playlists }) })
+}
+
+// The song ids in each playlist, for the ones already loaded; they share the playlist page's cache.
+export function usePlaylistSongIds(ids: string[]): Map<string, Set<string> | undefined> {
+  const credentials = useCredentials()
+  return useQueries({
+    queries: ids.map((id) => ({ queryKey: queryKeys.playlist(id), queryFn: ({ signal }: { signal: AbortSignal }) => fetchPlaylist(credentials, id, signal) })),
+    combine: (results) => new Map(results.map((result, index) => [ids[index], result.data ? new Set(result.data.entry?.map((song) => song.id)) : undefined])),
+  })
 }
 
 export function usePlaylist(id: string) {
