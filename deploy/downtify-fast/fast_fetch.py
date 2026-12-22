@@ -154,7 +154,7 @@ def fetch(video_id: str, target_dir: Path, basename: str, progress: Callable[[fl
 
 
 def install() -> None:
-    from downtify.downloader import Downloader
+    from downtify.downloads.downloader import Downloader
 
     original = Downloader.fetch_audio
 
@@ -178,7 +178,7 @@ def install() -> None:
 
     Downloader.fetch_audio = fetch_audio
 
-    from downtify.stream import StreamCache
+    from downtify.player.stream import StreamCache
 
     original_stream_fetch = StreamCache._fetch
 
