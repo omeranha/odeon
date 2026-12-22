@@ -11,18 +11,20 @@ interface ClientDefinition {
 // versions from time to time, and then these two entries are what to update; every failure falls back to Downtify.
 const ANDROID_VR_AGENT = 'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip'
 const VISIONOS_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
+// VISIONOS goes first because ANDROID_VR now serves only a preview of each stream. The first client also mints the visitor id, and
+// ids it mints are rejected by the media servers far less often than ones minted by ANDROID_VR.
 const CLIENTS: ClientDefinition[] = [
-  {
-    name: 'ANDROID_VR',
-    id: 28,
-    userAgent: ANDROID_VR_AGENT,
-    context: { clientName: 'ANDROID_VR', clientVersion: '1.65.10', deviceMake: 'Oculus', deviceModel: 'Quest 3', androidSdkVersion: 32, userAgent: ANDROID_VR_AGENT, osName: 'Android', osVersion: '12L', hl: 'en' },
-  },
   {
     name: 'VISIONOS',
     id: 101,
     userAgent: VISIONOS_AGENT,
     context: { clientName: 'VISIONOS', clientVersion: '1.02', deviceMake: 'Apple', deviceModel: 'RealityDevice17,1', userAgent: VISIONOS_AGENT, osName: 'visionOS', osVersion: '26.5.23O471', hl: 'en' },
+  },
+  {
+    name: 'ANDROID_VR',
+    id: 28,
+    userAgent: ANDROID_VR_AGENT,
+    context: { clientName: 'ANDROID_VR', clientVersion: '1.65.10', deviceMake: 'Oculus', deviceModel: 'Quest 3', androidSdkVersion: 32, userAgent: ANDROID_VR_AGENT, osName: 'Android', osVersion: '12L', hl: 'en' },
   },
 ]
 
@@ -50,6 +52,7 @@ const REQUEST_TIMEOUT_MS = 15_000
 const SOURCE_TTL_MS = 5 * 60 * 60 * 1000
 const VISITOR_TTL_MS = 12 * 60 * 60 * 1000
 const CACHE_LIMIT = 500
+const VISITOR_ATTEMPTS = 3
 
 function headersFor(client: ClientDefinition, visitorData: string | undefined): Record<string, string> {
   const version = String((client.context as { clientVersion: string }).clientVersion)
@@ -72,8 +75,7 @@ export function createInnertube() {
     return ready
   }
 
-  async function playerResponse(client: ClientDefinition, videoId: string): Promise<RawFormat[]> {
-    const visitorId = await visitorData()
+  async function playerResponse(client: ClientDefinition, videoId: string, visitorId: string | undefined): Promise<RawFormat[]> {
     const body = { context: { client: { ...client.context, ...(visitorId ? { visitorData: visitorId } : {}) } }, videoId, contentCheckOk: true, racyCheckOk: true, playbackContext: { contentPlaybackContext: { html5Preference: 'HTML5_PREF_WANTS' } } }
     const response = await fetch(PLAYER_URL, { method: 'POST', headers: headersFor(client, visitorId), body: JSON.stringify(body), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
     if (!response.ok) throw new Error(`${client.name} answered HTTP ${response.status}`)
@@ -97,24 +99,33 @@ export function createInnertube() {
     return audio.sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0))[0]
   }
 
+  // The media servers answer 403 to every stream URL of some visitor ids. The id is cached for hours, so one that failed is dropped
+  // and a new one is minted, which is what turns a lookup that fell back to Downtify into a direct stream.
   async function resolveNow(videoId: string, codec: AudioCodec): Promise<AudioSource> {
-    const reasons: string[] = []
-    for (const client of CLIENTS) {
-      try {
-        const format = pick(await playerResponse(client, videoId), codec)
-        if (!format?.url) {
-          reasons.push(`${client.name}: no direct audio`)
-          continue
+    let reasons: string[] = []
+    for (let attempt = 0; attempt < VISITOR_ATTEMPTS; attempt++) {
+      reasons = []
+      const visitorId = await visitorData()
+      const used = visitor
+      for (const client of CLIENTS) {
+        try {
+          const format = pick(await playerResponse(client, videoId, visitorId), codec)
+          if (!format?.url) {
+            reasons.push(`${client.name}: no direct audio`)
+            continue
+          }
+          const size = Number(format.contentLength)
+          if (!(await servesWholeFile(format.url, client.userAgent, size))) {
+            reasons.push(`${client.name}: preview only`)
+            continue
+          }
+          return { url: format.url, userAgent: client.userAgent, client: client.name, itag: format.itag ?? 0, kbps: Math.round((format.bitrate ?? 0) / 1000), contentType: (format.mimeType ?? 'audio/mp4').split(';')[0], size }
+        } catch (error) {
+          reasons.push(error instanceof Error ? error.message : String(error))
         }
-        const size = Number(format.contentLength)
-        if (!(await servesWholeFile(format.url, client.userAgent, size))) {
-          reasons.push(`${client.name}: preview only`)
-          continue
-        }
-        return { url: format.url, userAgent: client.userAgent, client: client.name, itag: format.itag ?? 0, kbps: Math.round((format.bitrate ?? 0) / 1000), contentType: (format.mimeType ?? 'audio/mp4').split(';')[0], size }
-      } catch (error) {
-        reasons.push(error instanceof Error ? error.message : String(error))
       }
+      if (!reasons.some((reason) => reason.endsWith('preview only'))) break
+      if (visitor === used) visitor = undefined
     }
     throw new Error(reasons.join('; '))
   }
