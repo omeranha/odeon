@@ -30,3 +30,6 @@ dist-ssr
 .env
 server/.env
 scripts/deploy.local.bat
+
+# YouTube session exports
+*cookies*.txt

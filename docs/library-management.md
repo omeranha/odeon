@@ -32,7 +32,7 @@ Search lists playlists from YouTube Music under the library's own playlists, in 
 
 ## Explicit versions
 
-YouTube only serves explicit songs to a signed-in, age-verified account. Downtify downloads everything with one such account, from a cookies file in its own data folder. When downloads of explicit songs start failing, export a fresh `cookies.txt` for that account and replace the file.
+YouTube only serves explicit songs to a signed-in, age-verified account. Downtify downloads everything with one such account, from a cookies file in its own data folder. When downloads of explicit songs start failing, export a fresh `cookies.txt` for that account and upload it with `DOWNTIFY_URL=... DOWNTIFY_ADMIN_USERNAME=... DOWNTIFY_ADMIN_PASSWORD=... node scripts/upload-youtube-cookies.mjs path/to/cookies.txt` (the same as Downtify's Settings, YouTube cookies). The script then asks Downtify to check the session and exits with an error unless YouTube sees a signed-in account. Export the file from a private window and close it, or the browser keeps rotating the session and the copy goes stale. With a YouTube Music Premium account, downloads through yt-dlp can get Premium's higher bitrate.
 
 A clean edit has the same title and length as the explicit version, so Downtify's matcher cannot tell them apart. For songs that Spotify or Deezer mark explicit, the backend picks the YouTube Music result that is marked explicit (searching again with "explicit" added when needed) and forces that video, for streaming, single downloads and playlist imports.
 
