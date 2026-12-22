@@ -328,6 +328,19 @@ export function createDowntifyClient(config: DowntifyConfig) {
       return songs.get(id)
     },
 
+    // The song cache is lost on a restart while a client may still hold results from before it, so a YouTube Music id is looked up again.
+    async knownTrack(id: string): Promise<CatalogTrack | undefined> {
+      const known = songs.get(id)
+      if (known) return toTrack(known)
+      if (!YOUTUBE_ID_PATTERN.test(id)) return undefined
+      const link = encodeURIComponent(`https://music.youtube.com/watch?v=${id}`)
+      const result = await request<{ tracks?: DowntifySong[] }>(`/api/url/resolve?url=${link}`, {}, 60_000).catch(() => undefined)
+      const found = result?.tracks?.find((song) => song.song_id === id)
+      if (!found?.name) return undefined
+      remember([found])
+      return toTrack(found)
+    },
+
     // Downtify takes the song object as-is; a youtube_id in it forces that video as the audio source.
     async enqueueSongs(list: DowntifySong[]): Promise<void> {
       if (list.length === 0) return

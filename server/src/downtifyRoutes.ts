@@ -150,6 +150,20 @@ export function downtifyRoutes(client: DowntifyClient | null, importer: Playlist
     }
   })
 
+  app.post('/imports/tracks', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { playlistId?: unknown; songIds?: unknown }
+    const { playlistId, songIds } = body
+    if (typeof playlistId !== 'string' || playlistId.length === 0 || playlistId.length > 200) return c.json({ error: 'Choose a playlist' }, 400)
+    if (!Array.isArray(songIds) || !songIds.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 200)) return c.json({ error: 'Choose the songs to add' }, 400)
+    const auth = requestAuth(c)
+    if (!auth || !importer) return c.json({ error: 'Not authorized' }, 401)
+    try {
+      return c.json(await importer.addTracks(auth, playlistId, songIds as string[]), 201)
+    } catch (error) {
+      return handleError(c, error)
+    }
+  })
+
   app.get('/imports', async (c) => {
     const auth = requestAuth(c)
     if (!auth || !importer) return c.json({ error: 'Not authorized' }, 401)

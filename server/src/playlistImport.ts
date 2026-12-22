@@ -18,6 +18,7 @@ interface ImportEntry {
   queueId?: string
   queuedAt?: number
   downloadedAt?: number
+  synced?: boolean
   triedVideos: string[]
   attempts: number
   reason?: string
@@ -33,6 +34,7 @@ interface PlaylistImport {
   startedAt: number
   finishedAt?: number
   error?: string
+  append?: boolean
 }
 
 export interface ImportSummary {
@@ -44,6 +46,7 @@ export interface ImportSummary {
   failed: number
   pending: number
   running: boolean
+  append: boolean
   startedAt: number
   finishedAt?: number
   error?: string
@@ -56,9 +59,9 @@ export interface FailedSong {
 }
 
 export class ImportError extends Error {
-  readonly status: 400 | 404 | 409 | 429
+  readonly status: 400 | 403 | 404 | 409 | 429
 
-  constructor(status: 400 | 404 | 409 | 429, message: string) {
+  constructor(status: 400 | 403 | 404 | 409 | 429, message: string) {
     super(message)
     this.name = 'ImportError'
     this.status = status
@@ -67,6 +70,8 @@ export class ImportError extends Error {
 
 const MAX_TRACKS = 500
 const MAX_RUNNING_PER_USER = 3
+const MAX_RUNNING_ADDS_PER_USER = 20
+const MAX_ADDED_SONGS = 50
 const POLL_INTERVAL_MS = 5_000
 // Navidrome's watcher usually imports a finished file within seconds; this allows for slow scans.
 const MATCH_WINDOW_MS = 3 * 60_000
@@ -107,6 +112,7 @@ function summarize(job: PlaylistImport): ImportSummary {
     failed: count('failed'),
     pending: count('matching') + count('downloading'),
     running: job.finishedAt === undefined,
+    append: Boolean(job.append),
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
     error: job.error,
@@ -162,9 +168,19 @@ export function createPlaylistImporter(downtify: DowntifyClient, storePath: stri
     for (const [id, job] of imports) if (job.finishedAt !== undefined && job.finishedAt < cutoff) imports.delete(id)
   }
 
+  // An import owns its playlist and rewrites it. Songs added to an existing playlist are only appended, so what the user put there stays.
   async function syncPlaylist(job: PlaylistImport, auth: SubsonicAuth) {
-    const songIds = job.entries.filter((entry) => entry.state === 'added' && entry.songId).map((entry) => entry.songId as string)
-    await navidrome.setSongs(auth, job.playlistId, songIds)
+    const added = job.entries.filter((entry) => entry.state === 'added' && entry.songId)
+    if (!job.append) {
+      await navidrome.setSongs(auth, job.playlistId, added.map((entry) => entry.songId as string))
+      return
+    }
+    const pending = added.filter((entry) => !entry.synced)
+    if (pending.length === 0) return
+    const present = new Set((await navidrome.getPlaylist(auth, job.playlistId)).entry?.map((song) => song.id))
+    const toAdd = [...new Set(pending.map((entry) => entry.songId as string))].filter((id) => !present.has(id))
+    if (toAdd.length > 0) await navidrome.addSongs(auth, job.playlistId, toAdd)
+    for (const entry of pending) entry.synced = true
   }
 
   async function markAddedIfInLibrary(entry: ImportEntry, auth: SubsonicAuth): Promise<boolean> {
@@ -291,6 +307,35 @@ export function createPlaylistImporter(downtify: DowntifyClient, storePath: stri
         sourceUrl: url,
         playlistId,
         entries: link.tracks.map((track) => ({ track, song: downtify.songFor(track.id), state: 'matching', triedVideos: [], attempts: 0 })),
+        startedAt: Date.now(),
+      }
+      imports.set(job.id, job)
+      void run(job, auth, job.entries, ATTEMPTS_PER_RUN)
+      return summarize(job)
+    },
+
+    async addTracks(auth: SubsonicAuth, playlistId: string, trackIds: string[]): Promise<ImportSummary> {
+      await ready
+      prune()
+      if (trackIds.length === 0 || trackIds.length > MAX_ADDED_SONGS) throw new ImportError(400, `Add between 1 and ${MAX_ADDED_SONGS} songs at a time`)
+      const running = [...imports.values()].filter((job) => job.owner === auth.username && job.append && job.finishedAt === undefined).length
+      if (running >= MAX_RUNNING_ADDS_PER_USER) throw new ImportError(429, 'Too many songs are still being added. Wait a moment.')
+
+      const tracks = await Promise.all(trackIds.map((id) => downtify.knownTrack(id)))
+      if (tracks.some((track) => !track)) throw new ImportError(404, 'These songs are no longer available. Search for them again.')
+      const playlist = await navidrome.getPlaylist(auth, playlistId).catch(() => {
+        throw new ImportError(404, 'Playlist not found')
+      })
+      if (playlist.owner !== auth.username && !(await navidrome.getUser(auth).then((user) => user.adminRole, () => false))) throw new ImportError(403, "You can't change this playlist")
+
+      const job: PlaylistImport = {
+        id: crypto.randomUUID(),
+        owner: auth.username,
+        name: playlist.name,
+        sourceUrl: '',
+        playlistId,
+        append: true,
+        entries: (tracks as CatalogTrack[]).map((track) => ({ track, song: downtify.songFor(track.id), state: 'matching', triedVideos: [], attempts: 0 })),
         startedAt: Date.now(),
       }
       imports.set(job.id, job)

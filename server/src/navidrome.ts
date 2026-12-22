@@ -89,6 +89,10 @@ export const navidrome = {
     await call(auth, 'createPlaylist', { playlistId, songId: songIds })
   },
 
+  async addSongs(auth: SubsonicAuth, playlistId: string, songIds: string[]): Promise<void> {
+    await call(auth, 'updatePlaylist', { playlistId, songIdToAdd: songIds })
+  },
+
   // Admin only. A full scan re-reads every file, including ones rewritten without a newer modification time.
   async startFullScan(auth: SubsonicAuth): Promise<void> {
     await call(auth, 'startScan', { fullScan: 'true' })
